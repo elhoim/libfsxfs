@@ -494,6 +494,8 @@ fsxfs_test_extents_LDADD = \
 
 fsxfs_test_file_entry_SOURCES = \
 	fsxfs_test_file_entry.c \
+	fsxfs_test_functions.c fsxfs_test_functions.h \
+	fsxfs_test_libbfio.h \
 	fsxfs_test_libcerror.h \
 	fsxfs_test_libfsxfs.h \
 	fsxfs_test_macros.h \
@@ -501,6 +503,14 @@ fsxfs_test_file_entry_SOURCES = \
 	fsxfs_test_unused.h
 
 fsxfs_test_file_entry_LDADD = \
+	@LIBBFIO_LIBADD@ \
+	@LIBCPATH_LIBADD@ \
+	@LIBCFILE_LIBADD@ \
+	@LIBUNA_LIBADD@ \
+	@LIBCSPLIT_LIBADD@ \
+	@LIBCNOTIFY_LIBADD@ \
+	@LIBCLOCALE_LIBADD@ \
+	@LIBCDATA_LIBADD@ \
 	../libfsxfs/libfsxfs.la \
 	@LIBCERROR_LIBADD@
 
