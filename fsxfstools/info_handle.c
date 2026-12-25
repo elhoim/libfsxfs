@@ -1262,6 +1262,8 @@ int info_handle_file_entry_value_with_name_fprint(
 
 	char file_mode_string[ 11 ]                       = { '-', '-', '-', '-', '-', '-', '-', '-', '-', '-', 0 };
 
+	const system_character_t *unsupported_symbolic_link_target = _SYSTEM_STRING( "(unsupported symbolic link target)" );
+
 	libfsxfs_extended_attribute_t *extended_attribute = NULL;
 	system_character_t *extended_attribute_name       = NULL;
 	system_character_t *symbolic_link_target          = NULL;
@@ -1492,14 +1494,42 @@ int info_handle_file_entry_value_with_name_fprint(
 #endif
 	if( result == -1 )
 	{
-		libcerror_error_set(
-		 error,
-		 LIBCERROR_ERROR_DOMAIN_RUNTIME,
-		 LIBCERROR_RUNTIME_ERROR_GET_FAILED,
-		 "%s: unable to retrieve symbolic link target string size.",
-		 function );
+		/* Print a placeholder instead of a target that cannot be read or decoded
+		 */
+		libcerror_error_free(
+		 error );
 
-		goto on_error;
+		symbolic_link_target_size = 1 + system_string_length(
+		                                 unsupported_symbolic_link_target );
+
+		symbolic_link_target = system_string_allocate(
+		                        symbolic_link_target_size );
+
+		if( symbolic_link_target == NULL )
+		{
+			libcerror_error_set(
+			 error,
+			 LIBCERROR_ERROR_DOMAIN_MEMORY,
+			 LIBCERROR_MEMORY_ERROR_INSUFFICIENT,
+			 "%s: unable to create symbolic link target string.",
+			 function );
+
+			goto on_error;
+		}
+		if( system_string_copy(
+		     symbolic_link_target,
+		     unsupported_symbolic_link_target,
+		     symbolic_link_target_size ) == NULL )
+		{
+			libcerror_error_set(
+			 error,
+			 LIBCERROR_ERROR_DOMAIN_MEMORY,
+			 LIBCERROR_MEMORY_ERROR_COPY_FAILED,
+			 "%s: unable to copy symbolic link target string.",
+			 function );
+
+			goto on_error;
+		}
 	}
 	else if( result != 0 )
 	{
