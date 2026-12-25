@@ -3063,6 +3063,113 @@ int libfsxfs_file_entry_get_number_of_sub_file_entries(
 	return( result );
 }
 
+/* Creates a sub file entry from a directory entry
+ * This function is not multi-thread safe acquire write lock before call
+ * Returns 1 if successful or -1 on error
+ */
+int libfsxfs_internal_file_entry_get_sub_file_entry_by_directory_entry(
+     libfsxfs_internal_file_entry_t *internal_file_entry,
+     libfsxfs_directory_entry_t *sub_directory_entry,
+     libfsxfs_file_entry_t **sub_file_entry,
+     libcerror_error_t **error )
+{
+	libfsxfs_directory_entry_t *safe_directory_entry = NULL;
+	libfsxfs_inode_t *inode                          = NULL;
+	static char *function                            = "libfsxfs_internal_file_entry_get_sub_file_entry_by_directory_entry";
+
+	if( internal_file_entry == NULL )
+	{
+		libcerror_error_set(
+		 error,
+		 LIBCERROR_ERROR_DOMAIN_ARGUMENTS,
+		 LIBCERROR_ARGUMENT_ERROR_INVALID_VALUE,
+		 "%s: invalid file entry.",
+		 function );
+
+		return( -1 );
+	}
+	if( sub_directory_entry == NULL )
+	{
+		libcerror_error_set(
+		 error,
+		 LIBCERROR_ERROR_DOMAIN_ARGUMENTS,
+		 LIBCERROR_ARGUMENT_ERROR_INVALID_VALUE,
+		 "%s: invalid sub directory entry.",
+		 function );
+
+		return( -1 );
+	}
+	if( libfsxfs_file_system_get_inode_by_number(
+	     internal_file_entry->file_system,
+	     internal_file_entry->io_handle,
+	     internal_file_entry->file_io_handle,
+	     sub_directory_entry->inode_number,
+	     &inode,
+	     error ) != 1 )
+	{
+		libcerror_error_set(
+		 error,
+		 LIBCERROR_ERROR_DOMAIN_IO,
+		 LIBCERROR_IO_ERROR_READ_FAILED,
+		 "%s: unable to retrieve inode: %" PRIu64 ".",
+		 function,
+		 sub_directory_entry->inode_number );
+
+		goto on_error;
+	}
+	if( libfsxfs_directory_entry_clone(
+	     &safe_directory_entry,
+	     sub_directory_entry,
+	     error ) != 1 )
+	{
+		libcerror_error_set(
+		 error,
+		 LIBCERROR_ERROR_DOMAIN_RUNTIME,
+		 LIBCERROR_RUNTIME_ERROR_INITIALIZE_FAILED,
+		 "%s: unable to clone sub directory entry.",
+		 function );
+
+		goto on_error;
+	}
+	/* libfsxfs_file_entry_initialize takes over management of inode and safe_directory_entry
+	 */
+	if( libfsxfs_file_entry_initialize(
+	     sub_file_entry,
+	     internal_file_entry->io_handle,
+	     internal_file_entry->file_io_handle,
+	     internal_file_entry->file_system,
+	     sub_directory_entry->inode_number,
+	     inode,
+	     safe_directory_entry,
+	     error ) != 1 )
+	{
+		libcerror_error_set(
+		 error,
+		 LIBCERROR_ERROR_DOMAIN_RUNTIME,
+		 LIBCERROR_RUNTIME_ERROR_INITIALIZE_FAILED,
+		 "%s: unable to create file entry.",
+		 function );
+
+		goto on_error;
+	}
+	return( 1 );
+
+on_error:
+	if( safe_directory_entry != NULL )
+	{
+		libfsxfs_directory_entry_free(
+		 &safe_directory_entry,
+		 NULL );
+	}
+	if( inode != NULL )
+	{
+		libfsxfs_inode_free(
+		 &inode,
+		 NULL );
+	}
+	return( -1 );
+}
+
 /* Retrieves the sub file entry for the specific index
  * Returns 1 if successful or -1 on error
  */
@@ -3072,9 +3179,7 @@ int libfsxfs_file_entry_get_sub_file_entry_by_index(
      libfsxfs_file_entry_t **sub_file_entry,
      libcerror_error_t **error )
 {
-	libfsxfs_directory_entry_t *safe_directory_entry    = NULL;
 	libfsxfs_directory_entry_t *sub_directory_entry     = NULL;
-	libfsxfs_inode_t *inode                             = NULL;
 	libfsxfs_internal_file_entry_t *internal_file_entry = NULL;
 	static char *function                               = "libfsxfs_file_entry_get_sub_file_entry_by_index";
 	int result                                          = 1;
@@ -3164,70 +3269,19 @@ int libfsxfs_file_entry_get_sub_file_entry_by_index(
 
 			result = -1;
 		}
-		else if( libfsxfs_file_system_get_inode_by_number(
-		          internal_file_entry->file_system,
-		          internal_file_entry->io_handle,
-		          internal_file_entry->file_io_handle,
-		          sub_directory_entry->inode_number,
-		          &inode,
-		          error ) != 1 )
-		{
-			libcerror_error_set(
-			 error,
-			 LIBCERROR_ERROR_DOMAIN_IO,
-			 LIBCERROR_IO_ERROR_READ_FAILED,
-			 "%s: unable to retrieve sub directory entry: %d inode: %" PRIu64 ".",
-			 function,
-			 sub_file_entry_index,
-			 sub_directory_entry->inode_number );
-
-			result = -1;
-		}
-		else if( libfsxfs_directory_entry_clone(
-		          &safe_directory_entry,
+		else if( libfsxfs_internal_file_entry_get_sub_file_entry_by_directory_entry(
+		          internal_file_entry,
 		          sub_directory_entry,
+		          sub_file_entry,
 		          error ) != 1 )
 		{
 			libcerror_error_set(
 			 error,
 			 LIBCERROR_ERROR_DOMAIN_RUNTIME,
-			 LIBCERROR_RUNTIME_ERROR_INITIALIZE_FAILED,
-			 "%s: unable to clone sub directory entry: %d.",
+			 LIBCERROR_RUNTIME_ERROR_GET_FAILED,
+			 "%s: unable to retrieve sub file entry: %d.",
 			 function,
 			 sub_file_entry_index );
-
-			libfsxfs_inode_free(
-			 &inode,
-			 NULL );
-
-			result = -1;
-		}
-		/* libfsxfs_file_entry_initialize takes over management of sub_directory_entry
-		 */
-		else if( libfsxfs_file_entry_initialize(
-		          sub_file_entry,
-		          internal_file_entry->io_handle,
-		          internal_file_entry->file_io_handle,
-		          internal_file_entry->file_system,
-		          sub_directory_entry->inode_number,
-		          inode,
-		          safe_directory_entry,
-		          error ) != 1 )
-		{
-			libcerror_error_set(
-			 error,
-			 LIBCERROR_ERROR_DOMAIN_RUNTIME,
-			 LIBCERROR_RUNTIME_ERROR_INITIALIZE_FAILED,
-			 "%s: unable to create file entry.",
-			 function );
-
-			libfsxfs_inode_free(
-			 &inode,
-			 NULL );
-
-			libfsxfs_directory_entry_free(
-			 &safe_directory_entry,
-			 NULL );
 
 			result = -1;
 		}
@@ -3263,7 +3317,7 @@ int libfsxfs_file_entry_get_sub_file_entry_by_utf8_name(
 	libfsxfs_directory_entry_t *directory_entry         = NULL;
 	libfsxfs_internal_file_entry_t *internal_file_entry = NULL;
 	static char *function                               = "libfsxfs_file_entry_get_sub_file_entry_by_utf8_name";
-	int result                                          = 1;
+	int result                                          = 0;
 
 	if( file_entry == NULL )
 	{
@@ -3354,9 +3408,23 @@ int libfsxfs_file_entry_get_sub_file_entry_by_utf8_name(
 		}
 		else if( result != 0 )
 		{
-			/* TODO
-			 */
-			result = -1;
+			result = libfsxfs_internal_file_entry_get_sub_file_entry_by_directory_entry(
+			          internal_file_entry,
+			          directory_entry,
+			          sub_file_entry,
+			          error );
+
+			if( result != 1 )
+			{
+				libcerror_error_set(
+				 error,
+				 LIBCERROR_ERROR_DOMAIN_RUNTIME,
+				 LIBCERROR_RUNTIME_ERROR_GET_FAILED,
+				 "%s: unable to retrieve sub file entry.",
+				 function );
+
+				result = -1;
+			}
 		}
 	}
 #if defined( HAVE_LIBFSXFS_MULTI_THREAD_SUPPORT )
@@ -3390,7 +3458,7 @@ int libfsxfs_file_entry_get_sub_file_entry_by_utf16_name(
 	libfsxfs_directory_entry_t *directory_entry         = NULL;
 	libfsxfs_internal_file_entry_t *internal_file_entry = NULL;
 	static char *function                               = "libfsxfs_file_entry_get_sub_file_entry_by_utf16_name";
-	int result                                          = 1;
+	int result                                          = 0;
 
 	if( file_entry == NULL )
 	{
@@ -3481,9 +3549,23 @@ int libfsxfs_file_entry_get_sub_file_entry_by_utf16_name(
 		}
 		else if( result != 0 )
 		{
-			/* TODO
-			 */
-			result = -1;
+			result = libfsxfs_internal_file_entry_get_sub_file_entry_by_directory_entry(
+			          internal_file_entry,
+			          directory_entry,
+			          sub_file_entry,
+			          error );
+
+			if( result != 1 )
+			{
+				libcerror_error_set(
+				 error,
+				 LIBCERROR_ERROR_DOMAIN_RUNTIME,
+				 LIBCERROR_RUNTIME_ERROR_GET_FAILED,
+				 "%s: unable to retrieve sub file entry.",
+				 function );
+
+				result = -1;
+			}
 		}
 	}
 #if defined( HAVE_LIBFSXFS_MULTI_THREAD_SUPPORT )
