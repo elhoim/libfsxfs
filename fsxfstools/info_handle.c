@@ -2020,6 +2020,7 @@ int info_handle_file_system_hierarchy_fprint_file_entry(
 	size_t sub_path_size                  = 0;
 	uint64_t file_entry_identifier        = 0;
 	int number_of_sub_file_entries        = 0;
+	int print_count                       = 0;
 	int result                            = 0;
 	int sub_file_entry_index              = 0;
 
@@ -2083,17 +2084,50 @@ int info_handle_file_system_hierarchy_fprint_file_entry(
 #endif
 	if( result == -1 )
 	{
-		libcerror_error_set(
-		 error,
-		 LIBCERROR_ERROR_DOMAIN_RUNTIME,
-		 LIBCERROR_RUNTIME_ERROR_GET_FAILED,
-		 "%s: unable to retrieve file entry name string size.",
-		 function );
+		/* Print the inode number instead of a name that cannot be decoded
+		 */
+		libcerror_error_free(
+		 error );
 
-		goto on_error;
+		file_entry_name_size = 64;
+
+		file_entry_name = system_string_allocate(
+		                   file_entry_name_size );
+
+		if( file_entry_name == NULL )
+		{
+			libcerror_error_set(
+			 error,
+			 LIBCERROR_ERROR_DOMAIN_MEMORY,
+			 LIBCERROR_MEMORY_ERROR_INSUFFICIENT,
+			 "%s: unable to create file entry name string.",
+			 function );
+
+			goto on_error;
+		}
+		print_count = system_string_sprintf(
+		               file_entry_name,
+		               file_entry_name_size,
+		               _SYSTEM_STRING( "(unsupported name, inode: %" PRIu64 ")" ),
+		               file_entry_identifier );
+
+		if( ( print_count < 0 )
+		 || ( (size_t) print_count >= file_entry_name_size ) )
+		{
+			libcerror_error_set(
+			 error,
+			 LIBCERROR_ERROR_DOMAIN_RUNTIME,
+			 LIBCERROR_RUNTIME_ERROR_COPY_FAILED,
+			 "%s: unable to copy inode number to file entry name string.",
+			 function );
+
+			goto on_error;
+		}
+		file_entry_name_length = (size_t) print_count;
+		file_entry_name_size   = file_entry_name_length + 1;
 	}
-	if( ( result == 1 )
-	 && ( file_entry_name_size > 0 ) )
+	else if( ( result == 1 )
+	      && ( file_entry_name_size > 0 ) )
 	{
 		file_entry_name = system_string_allocate(
 		                   file_entry_name_size );
