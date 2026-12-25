@@ -1913,6 +1913,164 @@ int fsxfs_test_attributes_get_value_data_stream(
 	 result,
 	 1 );
 
+	/* Test remote attribute value that does not start in the first block of the extent
+	 */
+	extent->logical_block_number = 0;
+	extent->number_of_blocks     = 4;
+
+	result = libfsxfs_attributes_get_value_data_stream(
+	          io_handle,
+	          inode,
+	          attribute_values,
+	          &data_stream,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FSXFS_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libfdata_stream_get_segment_by_index(
+	          data_stream,
+	          0,
+	          &segment_file_index,
+	          &segment_offset,
+	          &segment_size,
+	          &segment_flags,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT64(
+	 "segment_offset",
+	 segment_offset,
+	 (off64_t) ( 2 + 1 ) * 512 );
+
+	FSXFS_TEST_ASSERT_EQUAL_UINT64(
+	 "segment_size",
+	 segment_size,
+	 (size64_t) 128 );
+
+	result = libfdata_stream_free(
+	          &data_stream,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test remote attribute value in format version 5, where every block starts with a header of 56 bytes
+	 */
+	io_handle->format_version         = 5;
+	attribute_values->value_data_size = 1000;
+
+	result = libfsxfs_attributes_get_value_data_stream(
+	          io_handle,
+	          inode,
+	          attribute_values,
+	          &data_stream,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FSXFS_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libfdata_stream_get_segment_by_index(
+	          data_stream,
+	          0,
+	          &segment_file_index,
+	          &segment_offset,
+	          &segment_size,
+	          &segment_flags,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT64(
+	 "segment_offset",
+	 segment_offset,
+	 (off64_t) ( ( 2 + 1 ) * 512 ) + 56 );
+
+	FSXFS_TEST_ASSERT_EQUAL_UINT64(
+	 "segment_size",
+	 segment_size,
+	 (size64_t) 456 );
+
+	result = libfdata_stream_get_segment_by_index(
+	          data_stream,
+	          2,
+	          &segment_file_index,
+	          &segment_offset,
+	          &segment_size,
+	          &segment_flags,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT64(
+	 "segment_offset",
+	 segment_offset,
+	 (off64_t) ( ( 2 + 3 ) * 512 ) + 56 );
+
+	FSXFS_TEST_ASSERT_EQUAL_UINT64(
+	 "segment_size",
+	 segment_size,
+	 (size64_t) 88 );
+
+	result = libfdata_stream_free(
+	          &data_stream,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	attribute_values->value_data_size = 65537;
+
+	result = libfsxfs_attributes_get_value_data_stream(
+	          io_handle,
+	          inode,
+	          attribute_values,
+	          &data_stream,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	extent->logical_block_number      = 1;
+	extent->number_of_blocks          = 1;
+	io_handle->format_version         = 4;
+	attribute_values->value_data_size = 128;
+
 	/* Test remote attribute value with bit 31 set in allocation_group_index (must stay positive)
 	 */
 	io_handle->number_of_relative_block_number_bits = 12;

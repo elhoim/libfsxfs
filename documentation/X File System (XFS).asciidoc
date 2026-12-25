@@ -1761,7 +1761,7 @@ attribute value data blocks.
 
 ===== Remote attribute value data block header version 3
 
-The remote attribute value data block header (xfs_attr3_rmt_hdr) is 52 bytes of
+The remote attribute value data block header (xfs_attr3_rmt_hdr) is 56 bytes of
 size and consist of:
 
 [cols="1,1,1,5",options="header"]

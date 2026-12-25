@@ -1295,6 +1295,8 @@ int libfsxfs_attributes_get_value_data_stream(
 	uint64_t allocation_group_index     = 0;
 	uint64_t maximum_block_number       = 0;
 	uint64_t relative_block_number      = 0;
+	uint32_t block_index                = 0;
+	uint32_t header_size                = 0;
 	uint32_t remaining_value_data_size  = 0;
 	int extent_index                    = 0;
 	int number_of_extents               = 0;
@@ -1450,18 +1452,34 @@ int libfsxfs_attributes_get_value_data_stream(
 
 			return( -1 );
 		}
-		/* TODO add v5 remote value data block header support
+		/* In format version 5 every remote value data block starts with a header
 		 */
 		if( io_handle->format_version == 5 )
 		{
-			libcerror_error_set(
-			 error,
-			 LIBCERROR_ERROR_DOMAIN_RUNTIME,
-			 LIBCERROR_RUNTIME_ERROR_UNSUPPORTED_VALUE,
-			 "%s: invalid IO handle - unsupported format version.",
-			 function );
+			header_size = LIBFSXFS_REMOTE_DATA_HEADER_SIZE;
 
-			return( -1 );
+			if( io_handle->block_size <= header_size )
+			{
+				libcerror_error_set(
+				 error,
+				 LIBCERROR_ERROR_DOMAIN_RUNTIME,
+				 LIBCERROR_RUNTIME_ERROR_VALUE_OUT_OF_BOUNDS,
+				 "%s: invalid IO handle - block size value out of bounds.",
+				 function );
+
+				return( -1 );
+			}
+			if( attribute_values->value_data_size > LIBFSXFS_MAXIMUM_ATTRIBUTE_VALUE_DATA_SIZE )
+			{
+				libcerror_error_set(
+				 error,
+				 LIBCERROR_ERROR_DOMAIN_RUNTIME,
+				 LIBCERROR_RUNTIME_ERROR_VALUE_OUT_OF_BOUNDS,
+				 "%s: invalid attribute values - value data size value out of bounds.",
+				 function );
+
+				return( -1 );
+			}
 		}
 		if( libfdata_stream_initialize(
 		     &safe_data_stream,
@@ -1486,6 +1504,7 @@ int libfsxfs_attributes_get_value_data_stream(
 		}
 		maximum_block_number      = (uint64_t) INT64_MAX / io_handle->block_size;
 		remaining_value_data_size = attribute_values->value_data_size;
+		block_index               = (uint32_t) ( attribute_values->value_data_block_number - extent->logical_block_number );
 
 		while( remaining_value_data_size > 0 )
 		{
@@ -1550,10 +1569,10 @@ int libfsxfs_attributes_get_value_data_stream(
 
 				goto on_error;
 			}
-			data_segment_offset = (off64_t) ( ( absolute_block_number + relative_block_number ) * io_handle->block_size );
+			absolute_block_number += relative_block_number;
 
 			if( ( extent->number_of_blocks == 0 )
-			 || ( extent->number_of_blocks > maximum_block_number ) )
+			 || ( extent->number_of_blocks > ( maximum_block_number - absolute_block_number ) ) )
 			{
 				libcerror_error_set(
 				 error,
@@ -1565,32 +1584,50 @@ int libfsxfs_attributes_get_value_data_stream(
 
 				goto on_error;
 			}
-			data_segment_size = (size64_t) extent->number_of_blocks * io_handle->block_size;
-
-			if( data_segment_size > remaining_value_data_size )
+			while( ( block_index < extent->number_of_blocks )
+			    && ( remaining_value_data_size > 0 ) )
 			{
-				data_segment_size = remaining_value_data_size;
-			}
-			if( libfdata_stream_append_segment(
-			     safe_data_stream,
-			     &segment_index,
-			     0,
-			     data_segment_offset,
-			     data_segment_size,
-			     extent->range_flags,
-			     error ) != 1 )
-			{
-				libcerror_error_set(
-				 error,
-				 LIBCERROR_ERROR_DOMAIN_RUNTIME,
-				 LIBCERROR_RUNTIME_ERROR_APPEND_FAILED,
-				 "%s: unable to append extent: %d data stream segment.",
-				 function,
-				 extent_index );
+				data_segment_offset = (off64_t) ( ( absolute_block_number + block_index ) * io_handle->block_size );
 
-				goto on_error;
+				if( header_size != 0 )
+				{
+					data_segment_offset += header_size;
+					data_segment_size    = (size64_t) io_handle->block_size - header_size;
+
+					block_index++;
+				}
+				else
+				{
+					data_segment_size = (size64_t) ( extent->number_of_blocks - block_index ) * io_handle->block_size;
+
+					block_index = extent->number_of_blocks;
+				}
+				if( data_segment_size > remaining_value_data_size )
+				{
+					data_segment_size = remaining_value_data_size;
+				}
+				if( libfdata_stream_append_segment(
+				     safe_data_stream,
+				     &segment_index,
+				     0,
+				     data_segment_offset,
+				     data_segment_size,
+				     extent->range_flags,
+				     error ) != 1 )
+				{
+					libcerror_error_set(
+					 error,
+					 LIBCERROR_ERROR_DOMAIN_RUNTIME,
+					 LIBCERROR_RUNTIME_ERROR_APPEND_FAILED,
+					 "%s: unable to append extent: %d data stream segment.",
+					 function,
+					 extent_index );
+
+					goto on_error;
+				}
+				remaining_value_data_size -= (uint32_t) data_segment_size;
 			}
-			remaining_value_data_size -= (uint32_t) data_segment_size;
+			block_index = 0;
 
 			if( remaining_value_data_size > 0 )
 			{
