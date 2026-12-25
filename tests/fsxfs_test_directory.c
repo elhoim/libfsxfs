@@ -1672,6 +1672,221 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the libfsxfs_directory_get_entry_by_utf8_name and
+ * libfsxfs_directory_get_entry_by_utf16_name functions with a directory
+ * that contains a name that is not valid UTF-8
+ * Returns 1 if successful or 0 if not
+ */
+int fsxfs_test_directory_get_entry_by_name_with_unsupported_name(
+     void )
+{
+	uint16_t utf16_name[ 2 ]                    = { 'a', 'a' };
+	uint16_t utf16_missing_name[ 2 ]            = { 'b', 'b' };
+	uint8_t utf8_name[ 2 ]                      = { 'a', 'a' };
+	uint8_t utf8_missing_name[ 2 ]              = { 'b', 'b' };
+	uint8_t utf8_unsupported_name[ 3 ]          = { 0xe9, 't', 0xe9 };
+
+	libcerror_error_t *error                    = NULL;
+	libfsxfs_directory_t *directory             = NULL;
+	libfsxfs_directory_entry_t *directory_entry = NULL;
+	int entry_index                             = 0;
+	int result                                  = 0;
+
+	/* Initialize test
+	 */
+	result = libfsxfs_directory_initialize(
+	          &directory,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_directory_entry_initialize(
+	          &directory_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	directory_entry->name[ 0 ] = utf8_unsupported_name[ 0 ];
+	directory_entry->name[ 1 ] = utf8_unsupported_name[ 1 ];
+	directory_entry->name[ 2 ] = utf8_unsupported_name[ 2 ];
+	directory_entry->name_size = 3;
+
+	result = libcdata_array_append_entry(
+	          directory->entries_array,
+	          &entry_index,
+	          (intptr_t *) directory_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	directory_entry = NULL;
+
+	result = libfsxfs_directory_entry_initialize(
+	          &directory_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	directory_entry->name[ 0 ] = utf8_name[ 0 ];
+	directory_entry->name[ 1 ] = utf8_name[ 1 ];
+	directory_entry->name_size = 2;
+
+	result = libcdata_array_append_entry(
+	          directory->entries_array,
+	          &entry_index,
+	          (intptr_t *) directory_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	directory_entry = NULL;
+
+	/* Test regular cases
+	 */
+	result = libfsxfs_directory_get_entry_by_utf8_name(
+	          directory,
+	          utf8_name,
+	          2,
+	          &directory_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "directory_entry",
+	 directory_entry );
+
+	FSXFS_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libfsxfs_directory_get_entry_by_utf8_name(
+	          directory,
+	          utf8_missing_name,
+	          2,
+	          &directory_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	FSXFS_TEST_ASSERT_IS_NULL(
+	 "directory_entry",
+	 directory_entry );
+
+	FSXFS_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libfsxfs_directory_get_entry_by_utf16_name(
+	          directory,
+	          utf16_name,
+	          2,
+	          &directory_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "directory_entry",
+	 directory_entry );
+
+	FSXFS_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libfsxfs_directory_get_entry_by_utf16_name(
+	          directory,
+	          utf16_missing_name,
+	          2,
+	          &directory_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	FSXFS_TEST_ASSERT_IS_NULL(
+	 "directory_entry",
+	 directory_entry );
+
+	FSXFS_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Test error cases
+	 */
+	result = libfsxfs_directory_get_entry_by_utf8_name(
+	          directory,
+	          utf8_unsupported_name,
+	          3,
+	          &directory_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Clean up
+	 */
+	result = libfsxfs_directory_free(
+	          &directory,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( directory != NULL )
+	{
+		libfsxfs_directory_free(
+		 &directory,
+		 NULL );
+	}
+	return( 0 );
+}
+
 #endif /* defined( __GNUC__ ) && !defined( LIBFSXFS_DLL_IMPORT ) */
 
 /* The main program
@@ -1710,6 +1925,10 @@ int main(
 	FSXFS_TEST_RUN(
 	 "libfsxfs_directory_read_file_io_handle",
 	 fsxfs_test_directory_read_file_io_handle );
+
+	FSXFS_TEST_RUN(
+	 "libfsxfs_directory_get_entry_by_name_with_unsupported_name",
+	 fsxfs_test_directory_get_entry_by_name_with_unsupported_name );
 
 #endif /* defined( __GNUC__ ) && !defined( LIBFSXFS_DLL_IMPORT ) */
 

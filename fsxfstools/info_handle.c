@@ -1262,6 +1262,8 @@ int info_handle_file_entry_value_with_name_fprint(
 
 	char file_mode_string[ 11 ]                       = { '-', '-', '-', '-', '-', '-', '-', '-', '-', '-', 0 };
 
+	const system_character_t *unsupported_symbolic_link_target = _SYSTEM_STRING( "(unsupported symbolic link target)" );
+
 	libfsxfs_extended_attribute_t *extended_attribute = NULL;
 	system_character_t *extended_attribute_name       = NULL;
 	system_character_t *symbolic_link_target          = NULL;
@@ -1492,14 +1494,42 @@ int info_handle_file_entry_value_with_name_fprint(
 #endif
 	if( result == -1 )
 	{
-		libcerror_error_set(
-		 error,
-		 LIBCERROR_ERROR_DOMAIN_RUNTIME,
-		 LIBCERROR_RUNTIME_ERROR_GET_FAILED,
-		 "%s: unable to retrieve symbolic link target string size.",
-		 function );
+		/* Print a placeholder instead of a target that cannot be read or decoded
+		 */
+		libcerror_error_free(
+		 error );
 
-		goto on_error;
+		symbolic_link_target_size = 1 + system_string_length(
+		                                 unsupported_symbolic_link_target );
+
+		symbolic_link_target = system_string_allocate(
+		                        symbolic_link_target_size );
+
+		if( symbolic_link_target == NULL )
+		{
+			libcerror_error_set(
+			 error,
+			 LIBCERROR_ERROR_DOMAIN_MEMORY,
+			 LIBCERROR_MEMORY_ERROR_INSUFFICIENT,
+			 "%s: unable to create symbolic link target string.",
+			 function );
+
+			goto on_error;
+		}
+		if( system_string_copy(
+		     symbolic_link_target,
+		     unsupported_symbolic_link_target,
+		     symbolic_link_target_size ) == NULL )
+		{
+			libcerror_error_set(
+			 error,
+			 LIBCERROR_ERROR_DOMAIN_MEMORY,
+			 LIBCERROR_MEMORY_ERROR_COPY_FAILED,
+			 "%s: unable to copy symbolic link target string.",
+			 function );
+
+			goto on_error;
+		}
 	}
 	else if( result != 0 )
 	{
@@ -2020,6 +2050,7 @@ int info_handle_file_system_hierarchy_fprint_file_entry(
 	size_t sub_path_size                  = 0;
 	uint64_t file_entry_identifier        = 0;
 	int number_of_sub_file_entries        = 0;
+	int print_count                       = 0;
 	int result                            = 0;
 	int sub_file_entry_index              = 0;
 
@@ -2083,17 +2114,50 @@ int info_handle_file_system_hierarchy_fprint_file_entry(
 #endif
 	if( result == -1 )
 	{
-		libcerror_error_set(
-		 error,
-		 LIBCERROR_ERROR_DOMAIN_RUNTIME,
-		 LIBCERROR_RUNTIME_ERROR_GET_FAILED,
-		 "%s: unable to retrieve file entry name string size.",
-		 function );
+		/* Print the inode number instead of a name that cannot be decoded
+		 */
+		libcerror_error_free(
+		 error );
 
-		goto on_error;
+		file_entry_name_size = 64;
+
+		file_entry_name = system_string_allocate(
+		                   file_entry_name_size );
+
+		if( file_entry_name == NULL )
+		{
+			libcerror_error_set(
+			 error,
+			 LIBCERROR_ERROR_DOMAIN_MEMORY,
+			 LIBCERROR_MEMORY_ERROR_INSUFFICIENT,
+			 "%s: unable to create file entry name string.",
+			 function );
+
+			goto on_error;
+		}
+		print_count = system_string_sprintf(
+		               file_entry_name,
+		               file_entry_name_size,
+		               _SYSTEM_STRING( "(unsupported name, inode: %" PRIu64 ")" ),
+		               file_entry_identifier );
+
+		if( ( print_count < 0 )
+		 || ( (size_t) print_count >= file_entry_name_size ) )
+		{
+			libcerror_error_set(
+			 error,
+			 LIBCERROR_ERROR_DOMAIN_RUNTIME,
+			 LIBCERROR_RUNTIME_ERROR_COPY_FAILED,
+			 "%s: unable to copy inode number to file entry name string.",
+			 function );
+
+			goto on_error;
+		}
+		file_entry_name_length = (size_t) print_count;
+		file_entry_name_size   = file_entry_name_length + 1;
 	}
-	if( ( result == 1 )
-	 && ( file_entry_name_size > 0 ) )
+	else if( ( result == 1 )
+	      && ( file_entry_name_size > 0 ) )
 	{
 		file_entry_name = system_string_allocate(
 		                   file_entry_name_size );

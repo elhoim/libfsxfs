@@ -1729,6 +1729,7 @@ int libfsxfs_directory_get_entry_by_utf8_name(
 {
 	libfsxfs_directory_entry_t *safe_directory_entry = NULL;
 	static char *function                            = "libfsxfs_directory_get_entry_by_utf8_name";
+	size_t name_size                                 = 0;
 	int entry_index                                  = 0;
 	int number_of_entries                            = 0;
 	int result                                       = 0;
@@ -1786,15 +1787,26 @@ int libfsxfs_directory_get_entry_by_utf8_name(
 
 		if( result == -1 )
 		{
-			libcerror_error_set(
-			 error,
-			 LIBCERROR_ERROR_DOMAIN_RUNTIME,
-			 LIBCERROR_RUNTIME_ERROR_GENERIC,
-			 "%s: unable to compare UTF-8 string with directory entry: %d.",
-			 function,
-			 entry_index );
+			/* A name that cannot be decoded does not match, unlike a string
+			 * that cannot be decoded, which is an error
+			 */
+			if( libfsxfs_directory_entry_get_utf8_name_size(
+			     safe_directory_entry,
+			     &name_size,
+			     NULL ) == 1 )
+			{
+				libcerror_error_set(
+				 error,
+				 LIBCERROR_ERROR_DOMAIN_RUNTIME,
+				 LIBCERROR_RUNTIME_ERROR_GENERIC,
+				 "%s: unable to compare UTF-8 string with directory entry: %d.",
+				 function,
+				 entry_index );
 
-			return( -1 );
+				return( -1 );
+			}
+			libcerror_error_free(
+			 error );
 		}
 		else if( result == LIBUNA_COMPARE_EQUAL )
 		{
@@ -1820,6 +1832,7 @@ int libfsxfs_directory_get_entry_by_utf16_name(
 {
 	libfsxfs_directory_entry_t *safe_directory_entry = NULL;
 	static char *function                            = "libfsxfs_directory_get_entry_by_utf16_name";
+	size_t name_size                                 = 0;
 	int entry_index                                  = 0;
 	int number_of_entries                            = 0;
 	int result                                       = 0;
@@ -1877,15 +1890,26 @@ int libfsxfs_directory_get_entry_by_utf16_name(
 
 		if( result == -1 )
 		{
-			libcerror_error_set(
-			 error,
-			 LIBCERROR_ERROR_DOMAIN_RUNTIME,
-			 LIBCERROR_RUNTIME_ERROR_GENERIC,
-			 "%s: unable to compare UTF-16 string with directory entry: %d.",
-			 function,
-			 entry_index );
+			/* A name that cannot be decoded does not match, unlike a string
+			 * that cannot be decoded, which is an error
+			 */
+			if( libfsxfs_directory_entry_get_utf8_name_size(
+			     safe_directory_entry,
+			     &name_size,
+			     NULL ) == 1 )
+			{
+				libcerror_error_set(
+				 error,
+				 LIBCERROR_ERROR_DOMAIN_RUNTIME,
+				 LIBCERROR_RUNTIME_ERROR_GENERIC,
+				 "%s: unable to compare UTF-16 string with directory entry: %d.",
+				 function,
+				 entry_index );
 
-			return( -1 );
+				return( -1 );
+			}
+			libcerror_error_free(
+			 error );
 		}
 		else if( result == LIBUNA_COMPARE_EQUAL )
 		{
