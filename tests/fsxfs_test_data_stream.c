@@ -247,6 +247,89 @@ int fsxfs_test_data_stream_initialize_from_extents(
 	 result,
 	 1 );
 
+	/* Symbolic link target in format version 5, where the data starts with a header of 56 bytes
+	 */
+	io_handle->format_version = 5;
+	inode->file_mode          = LIBFSXFS_FILE_TYPE_SYMBOLIC_LINK;
+
+	result = libfsxfs_data_stream_initialize_from_extents(
+	          &data_stream,
+	          io_handle,
+	          inode,
+	          786,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "data_stream",
+	 data_stream );
+
+	FSXFS_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libfdata_stream_get_segment_by_index(
+	          data_stream,
+	          0,
+	          &segment_file_index,
+	          &segment_offset,
+	          &segment_size,
+	          &segment_flags,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT64(
+	 "segment_offset",
+	 segment_offset,
+	 (off64_t) ( 5 * 512 ) + 56 );
+
+	FSXFS_TEST_ASSERT_EQUAL_UINT64(
+	 "segment_size",
+	 segment_size,
+	 (size64_t) ( 2 * 512 ) - 56 );
+
+	result = libfdata_stream_free(
+	          &data_stream,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	extent->number_of_blocks = 0;
+
+	result = libfsxfs_data_stream_initialize_from_extents(
+	          &data_stream,
+	          io_handle,
+	          inode,
+	          786,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	extent->number_of_blocks  = 2;
+	io_handle->format_version = 0;
+	inode->file_mode          = 0;
+
 	/* Large physical_block_number with bit 31 set after shift (would be negative if truncated to int)
 	 */
 	io_handle->number_of_relative_block_number_bits = 12;

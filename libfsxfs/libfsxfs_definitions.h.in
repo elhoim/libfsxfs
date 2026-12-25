@@ -136,5 +136,9 @@ enum LIBFSXFS_FORK_TYPES
 
 #define LIBFSXFS_MAXIMUM_RECURSION_DEPTH				256
 
+/* The size of the header of a remote attribute value or symbolic link target in format version 5
+ */
+#define LIBFSXFS_REMOTE_DATA_HEADER_SIZE				56
+
 #endif /* !defined( _LIBFSXFS_INTERNAL_DEFINITIONS_H ) */
 

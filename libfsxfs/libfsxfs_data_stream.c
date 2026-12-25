@@ -347,6 +347,26 @@ int libfsxfs_data_stream_initialize_from_extents(
 		}
 		data_segment_size = (size64_t) extent->number_of_blocks * io_handle->block_size;
 
+		/* In format version 5 the symbolic link target data in every extent starts with a header
+		 */
+		if( ( io_handle->format_version == 5 )
+		 && ( ( inode->file_mode & 0xf000 ) == LIBFSXFS_FILE_TYPE_SYMBOLIC_LINK ) )
+		{
+			if( data_segment_size <= LIBFSXFS_REMOTE_DATA_HEADER_SIZE )
+			{
+				libcerror_error_set(
+				 error,
+				 LIBCERROR_ERROR_DOMAIN_RUNTIME,
+				 LIBCERROR_RUNTIME_ERROR_VALUE_OUT_OF_BOUNDS,
+				 "%s: invalid extent: %d - symbolic link target data size value out of bounds.",
+				 function,
+				 extent_index );
+
+				goto on_error;
+			}
+			data_segment_offset += LIBFSXFS_REMOTE_DATA_HEADER_SIZE;
+			data_segment_size   -= LIBFSXFS_REMOTE_DATA_HEADER_SIZE;
+		}
 		if( libfdata_stream_append_segment(
 		     safe_data_stream,
 		     &segment_index,
