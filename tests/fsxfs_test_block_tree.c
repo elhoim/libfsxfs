@@ -190,11 +190,15 @@ on_error:
 int fsxfs_test_block_tree_check_if_block_first_read(
      void )
 {
-	libcerror_error_t *error                      = NULL;
-	libfsxfs_block_descriptor_t *block_descriptor = NULL;
-	libfsxfs_block_tree_t *block_tree             = NULL;
-	off64_t block_offset                          = 0;
-	int result                                    = 0;
+	libcerror_error_t *error                               = NULL;
+	libfsxfs_block_descriptor_t *block_descriptor          = NULL;
+	libfsxfs_block_descriptor_t *existing_block_descriptor = NULL;
+	libfsxfs_block_tree_t *block_tree                      = NULL;
+	libfsxfs_block_tree_t *error_block_tree                = NULL;
+	libfsxfs_block_tree_node_t *leaf_block_tree_node       = NULL;
+	off64_t block_offset                                   = 0;
+	int leaf_value_index                                   = 0;
+	int result                                             = 0;
 
 	/* Use a multi-level tree (size > 256 * leaf_value_size)
 	 */
@@ -319,10 +323,264 @@ int fsxfs_test_block_tree_check_if_block_first_read(
 	libcerror_error_free(
 	 &error );
 
+	/* Error cases
+	 */
+	result = libfsxfs_block_tree_initialize(
+	          NULL,
+	          4096,
+	          512,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_block_tree_initialize(
+	          &error_block_tree,
+	          0,
+	          512,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_block_tree_initialize(
+	          &error_block_tree,
+	          4096,
+	          0,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	error_block_tree = (libfsxfs_block_tree_t *) 0x12345678UL;
+
+	result = libfsxfs_block_tree_initialize(
+	          &error_block_tree,
+	          4096,
+	          512,
+	          &error );
+
+	error_block_tree = NULL;
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+#if defined( HAVE_FSXFS_TEST_MEMORY )
+	fsxfs_test_malloc_attempts_before_fail = 0;
+
+	result = libfsxfs_block_tree_initialize(
+	          &error_block_tree,
+	          4096,
+	          512,
+	          &error );
+
+	if( fsxfs_test_malloc_attempts_before_fail != -1 )
+	{
+		fsxfs_test_malloc_attempts_before_fail = -1;
+
+		if( error_block_tree != NULL )
+		{
+			libfsxfs_block_tree_free(
+			 &error_block_tree,
+			 NULL,
+			 NULL );
+		}
+	}
+	else
+	{
+		FSXFS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		libcerror_error_free(
+		 &error );
+	}
+	fsxfs_test_memset_attempts_before_fail = 0;
+
+	result = libfsxfs_block_tree_initialize(
+	          &error_block_tree,
+	          4096,
+	          512,
+	          &error );
+
+	if( fsxfs_test_memset_attempts_before_fail != -1 )
+	{
+		fsxfs_test_memset_attempts_before_fail = -1;
+
+		if( error_block_tree != NULL )
+		{
+			libfsxfs_block_tree_free(
+			 &error_block_tree,
+			 NULL,
+			 NULL );
+		}
+	}
+	else
+	{
+		FSXFS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		libcerror_error_free(
+		 &error );
+	}
+#endif /* defined( HAVE_FSXFS_TEST_MEMORY ) */
+
 	result = libfsxfs_block_tree_get_block_descriptor_by_offset(
 	          block_tree,
 	          1024,
 	          &block_descriptor,
+	          NULL,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_block_tree_get_block_descriptor_by_offset(
+	          NULL,
+	          1024,
+	          &block_descriptor,
+	          &block_offset,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_block_tree_get_block_descriptor_by_offset(
+	          block_tree,
+	          1024,
+	          NULL,
+	          &block_offset,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_block_tree_check_if_block_first_read(
+	          NULL,
+	          2,
+	          1024,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_block_tree_insert_block_descriptor_by_offset(
+	          NULL,
+	          1024,
+	          block_descriptor,
+	          &leaf_value_index,
+	          &leaf_block_tree_node,
+	          &existing_block_descriptor,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_block_tree_insert_block_descriptor_by_offset(
+	          block_tree,
+	          -1,
+	          NULL,
+	          &leaf_value_index,
+	          &leaf_block_tree_node,
+	          &existing_block_descriptor,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_block_tree_insert_block_descriptor_by_offset(
+	          block_tree,
+	          1024,
+	          NULL,
+	          NULL,
+	          &leaf_block_tree_node,
+	          &existing_block_descriptor,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_block_tree_insert_block_descriptor_by_offset(
+	          block_tree,
+	          1024,
+	          NULL,
+	          &leaf_value_index,
+	          NULL,
+	          &existing_block_descriptor,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_block_tree_insert_block_descriptor_by_offset(
+	          block_tree,
+	          1024,
+	          NULL,
+	          &leaf_value_index,
+	          &leaf_block_tree_node,
 	          NULL,
 	          &error );
 

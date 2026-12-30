@@ -607,6 +607,313 @@ on_error:
 	return( 0 );
 }
 
+/* Tests libfsxfs_directory_table_read_data with v1/v2 variants, bounds errors, and malloc fail
+ * Returns 1 if successful or 0 if not
+ */
+int fsxfs_test_directory_table_read_data_variants(
+     void )
+{
+	/* v1 directory table (feature_flags = 0):
+	 * header (9 bytes): parent_inode(4), count(1)=1, i8count(1)=0, unused...
+	 * entry: inode(4), namelen(1)=3, name="foo"
+	 */
+	uint8_t v1_data[ 24 ] = {
+		0x00, 0x00, 0x00, 0x40, 0x01, 0x00, 0x00, 0x00, 0x00,
+		0x00, 0x00, 0x00, 0x41, 0x03, 'f', 'o', 'o', 0, 0, 0, 0, 0, 0, 0 };
+
+	/* v2 directory table with 8-byte inodes (count=0, i8count=1):
+	 * header (10 bytes): count=0, i8count=1, parent_inode(8)=64
+	 * entry: namelen=3, offset=0x0040, "bar", ftype=1, inode(8)=65
+	 */
+	uint8_t v2_i8_data[ 26 ] = {
+		0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x40,
+		0x03, 0x00, 0x40, 'b', 'a', 'r', 0x01,
+		0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x41, 0x00 };
+
+	libcdata_array_t *entries_array             = NULL;
+	libcerror_error_t *error                    = NULL;
+	libfsxfs_directory_table_t *directory_table = NULL;
+	libfsxfs_io_handle_t *io_handle             = NULL;
+	int result                                  = 0;
+
+#if defined( HAVE_FSXFS_TEST_MEMORY )
+	int test_number                             = 0;
+#endif
+
+	result = libfsxfs_io_handle_initialize(
+	          &io_handle,
+	          &error );
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test v1 directory table (4-byte inodes)
+	 */
+	io_handle->format_version = 4;
+	io_handle->feature_flags  = 0;
+
+	result = libcdata_array_initialize(
+	          &entries_array,
+	          0,
+	          &error );
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_directory_table_initialize(
+	          &directory_table,
+	          &error );
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_directory_table_read_data(
+	          directory_table,
+	          io_handle,
+	          v1_data,
+	          17,
+	          entries_array,
+	          &error );
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Header already set error
+	 */
+	result = libfsxfs_directory_table_read_data(
+	          directory_table,
+	          io_handle,
+	          v1_data,
+	          17,
+	          entries_array,
+	          &error );
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_directory_table_free(
+	          &directory_table,
+	          &error );
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libcdata_array_free(
+	          &entries_array,
+	          (int (*)(intptr_t **, libcerror_error_t **)) &libfsxfs_directory_entry_free,
+	          &error );
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test v5 64-bit inode directory table
+	 */
+	io_handle->format_version = 5;
+	io_handle->feature_flags  = 0x2000;
+
+	result = libcdata_array_initialize(
+	          &entries_array,
+	          0,
+	          &error );
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_directory_table_initialize(
+	          &directory_table,
+	          &error );
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_directory_table_read_data(
+	          directory_table,
+	          io_handle,
+	          v2_i8_data,
+	          25,
+	          entries_array,
+	          &error );
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_directory_table_free(
+	          &directory_table,
+	          &error );
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Truncated entry data error
+	 */
+	result = libfsxfs_directory_table_initialize(
+	          &directory_table,
+	          &error );
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_directory_table_read_data(
+	          directory_table,
+	          io_handle,
+	          v2_i8_data,
+	          12,
+	          entries_array,
+	          &error );
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_directory_table_free(
+	          &directory_table,
+	          &error );
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Truncated name offset error
+	 */
+	result = libfsxfs_directory_table_initialize(
+	          &directory_table,
+	          &error );
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_directory_table_read_data(
+	          directory_table,
+	          io_handle,
+	          v2_i8_data,
+	          10,
+	          entries_array,
+	          &error );
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_directory_table_free(
+	          &directory_table,
+	          &error );
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+#if defined( HAVE_FSXFS_TEST_MEMORY )
+	for( test_number = 0;
+	     test_number < 6;
+	     test_number++ )
+	{
+		result = libfsxfs_directory_table_initialize(
+		          &directory_table,
+		          &error );
+		FSXFS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		fsxfs_test_malloc_attempts_before_fail = test_number;
+
+		result = libfsxfs_directory_table_read_data(
+		          directory_table,
+		          io_handle,
+		          fsxfs_test_directory_table_data1,
+		          212,
+		          entries_array,
+		          &error );
+
+		if( fsxfs_test_malloc_attempts_before_fail != -1 )
+		{
+			fsxfs_test_malloc_attempts_before_fail = -1;
+		}
+		else
+		{
+			FSXFS_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+			libcerror_error_free(
+			 &error );
+		}
+		result = libfsxfs_directory_table_free(
+		          &directory_table,
+		          &error );
+		FSXFS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+#endif /* defined( HAVE_FSXFS_TEST_MEMORY ) */
+
+	result = libcdata_array_free(
+	          &entries_array,
+	          (int (*)(intptr_t **, libcerror_error_t **)) &libfsxfs_directory_entry_free,
+	          &error );
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_io_handle_free(
+	          &io_handle,
+	          &error );
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( entries_array != NULL )
+	{
+		libcdata_array_free(
+		 &entries_array,
+		 (int (*)(intptr_t **, libcerror_error_t **)) &libfsxfs_directory_entry_free,
+		 NULL );
+	}
+	if( directory_table != NULL )
+	{
+		libfsxfs_directory_table_free(
+		 &directory_table,
+		 NULL );
+	}
+	if( io_handle != NULL )
+	{
+		libfsxfs_io_handle_free(
+		 &io_handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
 #endif /* defined( __GNUC__ ) && !defined( LIBFSXFS_DLL_IMPORT ) */
 
 /* The main program
@@ -637,6 +944,10 @@ int main(
 	FSXFS_TEST_RUN(
 	 "libfsxfs_directory_table_read_data",
 	 fsxfs_test_directory_table_read_data );
+
+	FSXFS_TEST_RUN(
+	 "libfsxfs_directory_table_read_data_variants",
+	 fsxfs_test_directory_table_read_data_variants );
 
 #endif /* defined( __GNUC__ ) && !defined( LIBFSXFS_DLL_IMPORT ) */
 

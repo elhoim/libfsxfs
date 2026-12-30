@@ -30,6 +30,7 @@
 #include <stdlib.h>
 #endif
 
+#include "fsxfs_test_data.h"
 #include "fsxfs_test_functions.h"
 #include "fsxfs_test_getopt.h"
 #include "fsxfs_test_libbfio.h"
@@ -731,6 +732,7 @@ int main(
 	system_integer_t option           = 0;
 	size_t string_length              = 0;
 	off64_t volume_offset             = 0;
+	int has_temp_file                 = 0;
 	int result                        = 0;
 
 	while( ( option = fsxfs_test_getopt(
@@ -758,6 +760,24 @@ int main(
 	if( optind < argc )
 	{
 		source = argv[ optind ];
+	}
+	if( source == NULL )
+	{
+		result = fsxfs_test_data_write_volume_image(
+		          _SYSTEM_STRING( "tmp_fsxfs_test_support.xfs" ),
+		          &error );
+
+		FSXFS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		FSXFS_TEST_ASSERT_IS_NULL(
+		 "error",
+		 error );
+
+		source        = _SYSTEM_STRING( "tmp_fsxfs_test_support.xfs" );
+		has_temp_file = 1;
 	}
 	if( option_offset != NULL )
 	{
@@ -820,9 +840,29 @@ int main(
 	}
 #endif /* !defined( __BORLANDC__ ) || ( __BORLANDC__ >= 0x0560 ) */
 
+	if( has_temp_file != 0 )
+	{
+#if defined( HAVE_WIDE_SYSTEM_CHARACTER )
+		_wremove(
+		 _SYSTEM_STRING( "tmp_fsxfs_test_support.xfs" ) );
+#else
+		remove(
+		 "tmp_fsxfs_test_support.xfs" );
+#endif
+	}
 	return( EXIT_SUCCESS );
 
 on_error:
+	if( has_temp_file != 0 )
+	{
+#if defined( HAVE_WIDE_SYSTEM_CHARACTER )
+		_wremove(
+		 _SYSTEM_STRING( "tmp_fsxfs_test_support.xfs" ) );
+#else
+		remove(
+		 "tmp_fsxfs_test_support.xfs" );
+#endif
+	}
 	if( error != NULL )
 	{
 		libcerror_error_free(

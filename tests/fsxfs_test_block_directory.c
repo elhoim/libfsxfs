@@ -326,6 +326,10 @@ int fsxfs_test_block_directory_read_data(
 	libfsxfs_io_handle_t *io_handle             = NULL;
 	int result                                  = 0;
 
+#if defined( HAVE_FSXFS_TEST_MEMORY )
+	int test_number                             = 0;
+#endif
+
 	/* Initialize test
 	 */
 	result = libfsxfs_io_handle_initialize(
@@ -403,6 +407,57 @@ int fsxfs_test_block_directory_read_data(
 	FSXFS_TEST_ASSERT_IS_NULL(
 	 "error",
 	 error );
+
+#if defined( HAVE_FSXFS_TEST_MEMORY )
+	/* Test libfsxfs_block_directory_read_data with malloc failing
+	 */
+	for( test_number = 0;
+	     test_number < 8;
+	     test_number++ )
+	{
+		result = libfsxfs_block_directory_free(
+		          &block_directory,
+		          &error );
+		FSXFS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libfsxfs_block_directory_initialize(
+		          &block_directory,
+		          512,
+		          &error );
+		FSXFS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		fsxfs_test_malloc_attempts_before_fail = test_number;
+
+		result = libfsxfs_block_directory_read_data(
+		          block_directory,
+		          io_handle,
+		          fsxfs_test_block_directory_data1,
+		          512,
+		          entries_array,
+		          &error );
+
+		if( fsxfs_test_malloc_attempts_before_fail != -1 )
+		{
+			fsxfs_test_malloc_attempts_before_fail = -1;
+		}
+		else
+		{
+			FSXFS_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			libcerror_error_free(
+			 &error );
+		}
+	}
+#endif /* defined( HAVE_FSXFS_TEST_MEMORY ) */
 
 	/* Test error cases
 	 */

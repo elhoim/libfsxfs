@@ -261,6 +261,11 @@ int fsxfs_test_file_system_get_entries(
      void )
 {
 	uint8_t image_data[ 24576 ];
+	uint8_t invalid_utf8_path[ 4 ] = { '/', 0xff, 0xfe, 0 };
+	uint16_t double_slash_utf16[ 6 ] = { '/', '/', 'f', 'o', 'o', 0 };
+	uint16_t invalid_utf16_path[ 4 ] = { '/', 0xd800, 'a', 0 };
+	uint16_t missing_utf16_path[ 8 ] = { '/', 'm', 'i', 's', 's', 'i', 'n', 'g' };
+	uint16_t root_utf16_path[ 2 ] = { '/', 0 };
 	uint16_t utf16_path[ 8 ] = { '/', 'f', 'o', 'o', 0 };
 
 	libbfio_handle_t *file_io_handle            = NULL;
@@ -271,6 +276,10 @@ int fsxfs_test_file_system_get_entries(
 	libfsxfs_io_handle_t *io_handle             = NULL;
 	uint64_t inode_number                       = 0;
 	int result                                  = 0;
+
+#if defined( HAVE_FSXFS_TEST_MEMORY )
+	int test_number                             = 0;
+#endif
 
 	/* Synthetic mini-image (block_size = 512, inode_size = 256, 2 inodes/block):
 	 * - Offset 0 (512 bytes): XAGI header pointing to inode B+ tree root at block 2
@@ -547,6 +556,541 @@ int fsxfs_test_file_system_get_entries(
 	FSXFS_TEST_ASSERT_IS_NULL(
 	 "error",
 	 error );
+
+	/* Test root path "/" and non-directory subpath "/foo/bar"
+	 */
+	result = libfsxfs_file_system_get_directory_entry_by_utf8_path(
+	          file_system,
+	          io_handle,
+	          file_io_handle,
+	          (const uint8_t *) "/",
+	          1,
+	          &inode_number,
+	          &inode,
+	          &directory_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_inode_free(
+	          &inode,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_file_system_get_directory_entry_by_utf8_path(
+	          file_system,
+	          io_handle,
+	          file_io_handle,
+	          (const uint8_t *) "/foo/bar",
+	          8,
+	          &inode_number,
+	          &inode,
+	          &directory_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	/* Test error cases
+	 */
+	result = libfsxfs_file_system_read_inode_information(
+	          NULL,
+	          io_handle,
+	          file_io_handle,
+	          0,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_file_system_get_inode_by_number(
+	          NULL,
+	          io_handle,
+	          file_io_handle,
+	          64,
+	          &inode,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_file_system_get_inode_by_number(
+	          file_system,
+	          NULL,
+	          file_io_handle,
+	          64,
+	          &inode,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_file_system_get_inode_by_number(
+	          file_system,
+	          io_handle,
+	          file_io_handle,
+	          64,
+	          NULL,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_file_system_get_directory_entry_by_utf8_path(
+	          NULL,
+	          io_handle,
+	          file_io_handle,
+	          (const uint8_t *) "/foo",
+	          4,
+	          &inode_number,
+	          &inode,
+	          &directory_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_file_system_get_directory_entry_by_utf8_path(
+	          file_system,
+	          io_handle,
+	          file_io_handle,
+	          NULL,
+	          4,
+	          &inode_number,
+	          &inode,
+	          &directory_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_file_system_get_directory_entry_by_utf8_path(
+	          file_system,
+	          io_handle,
+	          file_io_handle,
+	          (const uint8_t *) "/foo",
+	          (size_t) SSIZE_MAX + 1,
+	          &inode_number,
+	          &inode,
+	          &directory_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_file_system_get_directory_entry_by_utf8_path(
+	          file_system,
+	          io_handle,
+	          file_io_handle,
+	          (const uint8_t *) "foo",
+	          3,
+	          &inode_number,
+	          &inode,
+	          &directory_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_directory_entry_free(
+	          &directory_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_inode_free(
+	          &inode,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_file_system_get_directory_entry_by_utf16_path(
+	          NULL,
+	          io_handle,
+	          file_io_handle,
+	          utf16_path,
+	          4,
+	          &inode_number,
+	          &inode,
+	          &directory_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_file_system_get_directory_entry_by_utf16_path(
+	          file_system,
+	          io_handle,
+	          file_io_handle,
+	          NULL,
+	          4,
+	          &inode_number,
+	          &inode,
+	          &directory_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_file_system_get_directory_entry_by_utf16_path(
+	          file_system,
+	          io_handle,
+	          file_io_handle,
+	          utf16_path,
+	          (size_t) SSIZE_MAX + 1,
+	          &inode_number,
+	          &inode,
+	          &directory_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Additional UTF-8 and UTF-16 path edge cases and NULL argument checks
+	 */
+	result = libfsxfs_file_system_get_directory_entry_by_utf8_path(
+	          file_system,
+	          io_handle,
+	          file_io_handle,
+	          (const uint8_t *) "/foo",
+	          4,
+	          &inode_number,
+	          NULL,
+	          &directory_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_file_system_get_directory_entry_by_utf8_path(
+	          file_system,
+	          io_handle,
+	          file_io_handle,
+	          (const uint8_t *) "/foo",
+	          4,
+	          &inode_number,
+	          &inode,
+	          NULL,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_file_system_get_directory_entry_by_utf8_path(
+	          file_system,
+	          io_handle,
+	          file_io_handle,
+	          (const uint8_t *) "//foo",
+	          5,
+	          &inode_number,
+	          &inode,
+	          &directory_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	result = libfsxfs_file_system_get_directory_entry_by_utf8_path(
+	          file_system,
+	          io_handle,
+	          file_io_handle,
+	          invalid_utf8_path,
+	          3,
+	          &inode_number,
+	          &inode,
+	          &directory_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_file_system_get_directory_entry_by_utf16_path(
+	          file_system,
+	          io_handle,
+	          file_io_handle,
+	          utf16_path,
+	          4,
+	          &inode_number,
+	          NULL,
+	          &directory_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_file_system_get_directory_entry_by_utf16_path(
+	          file_system,
+	          io_handle,
+	          file_io_handle,
+	          utf16_path,
+	          4,
+	          &inode_number,
+	          &inode,
+	          NULL,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_file_system_get_directory_entry_by_utf16_path(
+	          file_system,
+	          io_handle,
+	          file_io_handle,
+	          root_utf16_path,
+	          1,
+	          &inode_number,
+	          &inode,
+	          &directory_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_inode_free(
+	          &inode,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_file_system_get_directory_entry_by_utf16_path(
+	          file_system,
+	          io_handle,
+	          file_io_handle,
+	          missing_utf16_path,
+	          8,
+	          &inode_number,
+	          &inode,
+	          &directory_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	result = libfsxfs_file_system_get_directory_entry_by_utf16_path(
+	          file_system,
+	          io_handle,
+	          file_io_handle,
+	          double_slash_utf16,
+	          5,
+	          &inode_number,
+	          &inode,
+	          &directory_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	result = libfsxfs_file_system_get_directory_entry_by_utf16_path(
+	          file_system,
+	          io_handle,
+	          file_io_handle,
+	          invalid_utf16_path,
+	          3,
+	          &inode_number,
+	          &inode,
+	          &directory_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+#if defined( HAVE_FSXFS_TEST_MEMORY )
+
+	for( test_number = 0;
+	     test_number < 20;
+	     test_number++ )
+	{
+		fsxfs_test_malloc_attempts_before_fail = test_number;
+
+		result = libfsxfs_file_system_get_directory_entry_by_utf8_path(
+		          file_system,
+		          io_handle,
+		          file_io_handle,
+		          (const uint8_t *) "/foo",
+		          4,
+		          &inode_number,
+		          &inode,
+		          &directory_entry,
+		          &error );
+
+		if( fsxfs_test_malloc_attempts_before_fail != -1 )
+		{
+			fsxfs_test_malloc_attempts_before_fail = -1;
+
+			if( directory_entry != NULL )
+			{
+				libfsxfs_directory_entry_free(
+				 &directory_entry,
+				 NULL );
+			}
+			if( inode != NULL )
+			{
+				libfsxfs_inode_free(
+				 &inode,
+				 NULL );
+			}
+			break;
+		}
+		FSXFS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		libcerror_error_free(
+		 &error );
+	}
+	for( test_number = 0;
+	     test_number < 20;
+	     test_number++ )
+	{
+		fsxfs_test_malloc_attempts_before_fail = test_number;
+
+		result = libfsxfs_file_system_get_directory_entry_by_utf16_path(
+		          file_system,
+		          io_handle,
+		          file_io_handle,
+		          utf16_path,
+		          4,
+		          &inode_number,
+		          &inode,
+		          &directory_entry,
+		          &error );
+
+		if( fsxfs_test_malloc_attempts_before_fail != -1 )
+		{
+			fsxfs_test_malloc_attempts_before_fail = -1;
+
+			if( directory_entry != NULL )
+			{
+				libfsxfs_directory_entry_free(
+				 &directory_entry,
+				 NULL );
+			}
+			if( inode != NULL )
+			{
+				libfsxfs_inode_free(
+				 &inode,
+				 NULL );
+			}
+			break;
+		}
+		FSXFS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		libcerror_error_free(
+		 &error );
+	}
+#endif /* defined( HAVE_FSXFS_TEST_MEMORY ) */
 
 	/* Clean up
 	 */

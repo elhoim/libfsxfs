@@ -99,6 +99,166 @@ int fsxfs_test_block_tree_node_initialize(
 	libcerror_error_free(
 	 &error );
 
+	block_tree_node = (libfsxfs_block_tree_node_t *) 0x12345678UL;
+
+	result = libfsxfs_block_tree_node_initialize(
+	          &block_tree_node,
+	          0,
+	          4096,
+	          512,
+	          &error );
+
+	block_tree_node = NULL;
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_block_tree_node_initialize(
+	          &block_tree_node,
+	          -1,
+	          4096,
+	          512,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_block_tree_node_initialize(
+	          &block_tree_node,
+	          0,
+	          0,
+	          512,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_block_tree_node_initialize(
+	          &block_tree_node,
+	          0,
+	          4096,
+	          0,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+#if defined( HAVE_FSXFS_TEST_MEMORY )
+	fsxfs_test_malloc_attempts_before_fail = 0;
+
+	result = libfsxfs_block_tree_node_initialize(
+	          &block_tree_node,
+	          0,
+	          4096,
+	          512,
+	          &error );
+
+	if( fsxfs_test_malloc_attempts_before_fail != -1 )
+	{
+		fsxfs_test_malloc_attempts_before_fail = -1;
+
+		if( block_tree_node != NULL )
+		{
+			libfsxfs_block_tree_node_free(
+			 &block_tree_node,
+			 NULL,
+			 NULL );
+		}
+	}
+	else
+	{
+		FSXFS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		libcerror_error_free(
+		 &error );
+	}
+	fsxfs_test_malloc_attempts_before_fail = 1;
+
+	result = libfsxfs_block_tree_node_initialize(
+	          &block_tree_node,
+	          0,
+	          4096,
+	          512,
+	          &error );
+
+	if( fsxfs_test_malloc_attempts_before_fail != -1 )
+	{
+		fsxfs_test_malloc_attempts_before_fail = -1;
+
+		if( block_tree_node != NULL )
+		{
+			libfsxfs_block_tree_node_free(
+			 &block_tree_node,
+			 NULL,
+			 NULL );
+		}
+	}
+	else
+	{
+		FSXFS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		libcerror_error_free(
+		 &error );
+	}
+	fsxfs_test_memset_attempts_before_fail = 0;
+
+	result = libfsxfs_block_tree_node_initialize(
+	          &block_tree_node,
+	          0,
+	          4096,
+	          512,
+	          &error );
+
+	if( fsxfs_test_memset_attempts_before_fail != -1 )
+	{
+		fsxfs_test_memset_attempts_before_fail = -1;
+
+		if( block_tree_node != NULL )
+		{
+			libfsxfs_block_tree_node_free(
+			 &block_tree_node,
+			 NULL,
+			 NULL );
+		}
+	}
+	else
+	{
+		FSXFS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		libcerror_error_free(
+		 &error );
+	}
+#endif /* defined( HAVE_FSXFS_TEST_MEMORY ) */
+
 	result = libfsxfs_block_tree_node_free(
 	          NULL,
 	          NULL,
@@ -246,12 +406,243 @@ int fsxfs_test_block_tree_node_get_and_set(
 	 "found_sub_node",
 	 found_sub_node );
 
-	/* Out-of-bounds offset error case
+	/* Out-of-bounds offset and NULL argument error cases
 	 */
 	result = libfsxfs_block_tree_node_get_sub_node_at_offset(
 	          branch_node,
 	          -1,
 	          &found_sub_node,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_block_tree_node_get_sub_node_at_offset(
+	          NULL,
+	          0,
+	          &found_sub_node,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_block_tree_node_get_sub_node_at_offset(
+	          branch_node,
+	          0,
+	          NULL,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_block_tree_node_set_sub_node_at_offset(
+	          NULL,
+	          0,
+	          found_sub_node,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_block_tree_node_set_sub_node_at_offset(
+	          branch_node,
+	          -1,
+	          found_sub_node,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_block_tree_node_set_sub_node_at_offset(
+	          branch_node,
+	          1024 * 1024,
+	          found_sub_node,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_block_tree_node_get_leaf_value_at_offset(
+	          NULL,
+	          0,
+	          &found_descriptor,
+	          &block_offset,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_block_tree_node_get_leaf_value_at_offset(
+	          found_sub_node,
+	          -1,
+	          &found_descriptor,
+	          &block_offset,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_block_tree_node_get_leaf_value_at_offset(
+	          found_sub_node,
+	          0,
+	          NULL,
+	          &block_offset,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_block_tree_node_get_leaf_value_at_offset(
+	          found_sub_node,
+	          0,
+	          &found_descriptor,
+	          NULL,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_block_tree_node_set_leaf_value_at_offset(
+	          NULL,
+	          0,
+	          found_descriptor,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_block_tree_node_set_leaf_value_at_offset(
+	          found_sub_node,
+	          -1,
+	          found_descriptor,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_block_tree_node_set_leaf_value_at_offset(
+	          found_sub_node,
+	          4096,
+	          found_descriptor,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Calling leaf ops on branch node and sub-node ops on leaf node
+	 */
+	result = libfsxfs_block_tree_node_get_sub_node_at_offset(
+	          found_sub_node,
+	          0,
+	          &leaf_node,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_block_tree_node_set_sub_node_at_offset(
+	          found_sub_node,
+	          0,
+	          branch_node,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_block_tree_node_get_leaf_value_at_offset(
+	          branch_node,
+	          0,
+	          &found_descriptor,
+	          &block_offset,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_block_tree_node_set_leaf_value_at_offset(
+	          branch_node,
+	          0,
+	          found_descriptor,
 	          &error );
 
 	FSXFS_TEST_ASSERT_EQUAL_INT(
