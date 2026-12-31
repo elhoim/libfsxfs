@@ -523,6 +523,282 @@ on_error:
 	return( 0 );
 }
 
+/* Tests libfsxfs_attributes_table_read_data error paths and malloc fail
+ * Returns 1 if successful or 0 if not
+ */
+int fsxfs_test_attributes_table_read_data_errors(
+     void )
+{
+	uint8_t bad_data[ 16 ] = { 0x00, 0x10, 0x01, 0x00, 0x40, 0x05, 0x00, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+
+	libcdata_array_t *extended_attributes_array   = NULL;
+	libcerror_error_t *error                      = NULL;
+	libfsxfs_attributes_table_t *attributes_table = NULL;
+	int result                                    = 0;
+
+#if defined( HAVE_FSXFS_TEST_MEMORY )
+	int test_number                               = 0;
+#endif
+
+	result = libcdata_array_initialize(
+	          &extended_attributes_array,
+	          0,
+	          &error );
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Header already set error
+	 */
+	result = libfsxfs_attributes_table_initialize(
+	          &attributes_table,
+	          &error );
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_attributes_table_read_data(
+	          attributes_table,
+	          fsxfs_test_attributes_table_data1,
+	          51,
+	          extended_attributes_array,
+	          &error );
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_attributes_table_read_data(
+	          attributes_table,
+	          fsxfs_test_attributes_table_data1,
+	          51,
+	          extended_attributes_array,
+	          &error );
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_attributes_table_free(
+	          &attributes_table,
+	          &error );
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Name size out of bounds
+	 */
+	result = libfsxfs_attributes_table_initialize(
+	          &attributes_table,
+	          &error );
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_attributes_table_read_data(
+	          attributes_table,
+	          bad_data,
+	          16,
+	          extended_attributes_array,
+	          &error );
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_attributes_table_free(
+	          &attributes_table,
+	          &error );
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Value size out of bounds
+	 */
+	bad_data[ 4 ] = 2;
+	bad_data[ 5 ] = 0x40;
+
+	result = libfsxfs_attributes_table_initialize(
+	          &attributes_table,
+	          &error );
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_attributes_table_read_data(
+	          attributes_table,
+	          bad_data,
+	          16,
+	          extended_attributes_array,
+	          &error );
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_attributes_table_free(
+	          &attributes_table,
+	          &error );
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Header data_size > buffer data_size
+	 */
+	result = libfsxfs_attributes_table_initialize(
+	          &attributes_table,
+	          &error );
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_attributes_table_read_data(
+	          attributes_table,
+	          fsxfs_test_attributes_table_data1,
+	          10,
+	          extended_attributes_array,
+	          &error );
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_attributes_table_free(
+	          &attributes_table,
+	          &error );
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Entry offset out of bounds (header data_size = 4, count = 1)
+	 */
+	bad_data[ 1 ] = 4;
+	bad_data[ 2 ] = 1;
+
+	result = libfsxfs_attributes_table_initialize(
+	          &attributes_table,
+	          &error );
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_attributes_table_read_data(
+	          attributes_table,
+	          bad_data,
+	          4,
+	          extended_attributes_array,
+	          &error );
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_attributes_table_free(
+	          &attributes_table,
+	          &error );
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+#if defined( HAVE_FSXFS_TEST_MEMORY )
+	for( test_number = 0;
+	     test_number < 6;
+	     test_number++ )
+	{
+		result = libfsxfs_attributes_table_initialize(
+		          &attributes_table,
+		          &error );
+		FSXFS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		fsxfs_test_malloc_attempts_before_fail = test_number;
+
+		result = libfsxfs_attributes_table_read_data(
+		          attributes_table,
+		          fsxfs_test_attributes_table_data1,
+		          51,
+		          extended_attributes_array,
+		          &error );
+
+		if( fsxfs_test_malloc_attempts_before_fail != -1 )
+		{
+			fsxfs_test_malloc_attempts_before_fail = -1;
+		}
+		else
+		{
+			FSXFS_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+			libcerror_error_free(
+			 &error );
+		}
+		result = libfsxfs_attributes_table_free(
+		          &attributes_table,
+		          &error );
+		FSXFS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+#endif /* defined( HAVE_FSXFS_TEST_MEMORY ) */
+
+	result = libcdata_array_free(
+	          &extended_attributes_array,
+	          (int (*)(intptr_t **, libcerror_error_t **)) &libfsxfs_attribute_values_free,
+	          &error );
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( extended_attributes_array != NULL )
+	{
+		libcdata_array_free(
+		 &extended_attributes_array,
+		 (int (*)(intptr_t **, libcerror_error_t **)) &libfsxfs_attribute_values_free,
+		 NULL );
+	}
+	if( attributes_table != NULL )
+	{
+		libfsxfs_attributes_table_free(
+		 &attributes_table,
+		 NULL );
+	}
+	return( 0 );
+}
+
 #endif /* defined( __GNUC__ ) && !defined( LIBFSXFS_DLL_IMPORT ) */
 
 /* The main program
@@ -553,6 +829,10 @@ int main(
 	FSXFS_TEST_RUN(
 	 "libfsxfs_attributes_table_read_data",
 	 fsxfs_test_attributes_table_read_data );
+
+	FSXFS_TEST_RUN(
+	 "libfsxfs_attributes_table_read_data_errors",
+	 fsxfs_test_attributes_table_read_data_errors );
 
 #endif /* defined( __GNUC__ ) && !defined( LIBFSXFS_DLL_IMPORT ) */
 

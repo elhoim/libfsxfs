@@ -66,7 +66,6 @@
 #define PyVarObject_HEAD_INIT( type, size ) \
 	PyObject_HEAD_INIT( type ) \
 	size,
-
 #endif
 
 #if PY_MAJOR_VERSION >= 3
@@ -76,7 +75,6 @@
 #if !defined( Py_TYPE )
 #define Py_TYPE( object ) \
 	( ( (PyObject *) object )->ob_type )
-
 #endif
 
 #endif /* !defined( _PYFSXFS_PYTHON_H ) */

@@ -1779,6 +1779,10 @@ int fsxfs_test_attributes_get_value_data_stream(
 	int result                                    = 0;
 	int segment_file_index                        = 0;
 
+#if defined( HAVE_FSXFS_TEST_MEMORY )
+	int test_number                               = 0;
+#endif
+
 	result = libfsxfs_io_handle_initialize(
 	          &io_handle,
 	          &error );
@@ -1992,8 +1996,274 @@ int fsxfs_test_attributes_get_value_data_stream(
 	libcerror_error_free(
 	 &error );
 
+	/* Test additional remote attribute value cases (multi-extent, v5 unsupported, bad io_handle)
+	 */
+	io_handle->format_version                       = 4;
+	io_handle->block_size                           = 512;
+	io_handle->allocation_group_size                = 16;
+	io_handle->number_of_relative_block_number_bits = 4;
+	extent->physical_block_number                   = 2;
+	extent->number_of_blocks                        = 1;
+
+	result = fsxfs_test_attributes_append_extent(
+	          inode,
+	          2,
+	          3,
+	          1,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	attribute_values->value_data_block_number = 1;
+	attribute_values->value_data_size         = 768;
+
+	result = libfsxfs_attributes_get_value_data_stream(
+	          io_handle,
+	          inode,
+	          attribute_values,
+	          &data_stream,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfdata_stream_free(
+	          &data_stream,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+#if defined( HAVE_FSXFS_TEST_MEMORY )
+
+	for( test_number = 0;
+	     test_number < 10;
+	     test_number++ )
+	{
+		fsxfs_test_malloc_attempts_before_fail = test_number;
+
+		result = libfsxfs_attributes_get_value_data_stream(
+		          io_handle,
+		          inode,
+		          attribute_values,
+		          &data_stream,
+		          &error );
+
+		if( fsxfs_test_malloc_attempts_before_fail != -1 )
+		{
+			fsxfs_test_malloc_attempts_before_fail = -1;
+
+			if( data_stream != NULL )
+			{
+				libfdata_stream_free(
+				 &data_stream,
+				 NULL );
+			}
+			break;
+		}
+		FSXFS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		libcerror_error_free(
+		 &error );
+	}
+#endif /* defined( HAVE_FSXFS_TEST_MEMORY ) */
+
+	/* Test v5 unsupported remote attribute value
+	 */
+	io_handle->format_version = 5;
+
+	result = libfsxfs_attributes_get_value_data_stream(
+	          io_handle,
+	          inode,
+	          attribute_values,
+	          &data_stream,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	io_handle->format_version = 4;
+
+	/* Test extent not found for value_data_block_number
+	 */
+	attribute_values->value_data_block_number = 99;
+
+	result = libfsxfs_attributes_get_value_data_stream(
+	          io_handle,
+	          inode,
+	          attribute_values,
+	          &data_stream,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	attribute_values->value_data_block_number = 1;
+
+	/* Test invalid io_handle fields for remote attribute value
+	 */
+	io_handle->allocation_group_size = 0;
+
+	result = libfsxfs_attributes_get_value_data_stream(
+	          io_handle,
+	          inode,
+	          attribute_values,
+	          &data_stream,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	io_handle->allocation_group_size = 16;
+	io_handle->block_size            = 0;
+
+	result = libfsxfs_attributes_get_value_data_stream(
+	          io_handle,
+	          inode,
+	          attribute_values,
+	          &data_stream,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	io_handle->block_size                           = 512;
+	io_handle->number_of_relative_block_number_bits = 32;
+
+	result = libfsxfs_attributes_get_value_data_stream(
+	          io_handle,
+	          inode,
+	          attribute_values,
+	          &data_stream,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	io_handle->number_of_relative_block_number_bits = 4;
+
+	/* Test extent with 0 blocks
+	 */
+	extent->number_of_blocks = 0;
+
+	result = libfsxfs_attributes_get_value_data_stream(
+	          io_handle,
+	          inode,
+	          attribute_values,
+	          &data_stream,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
 	/* Test error cases
 	 */
+	result = libfsxfs_attributes_read_from_inode(
+	          NULL,
+	          NULL,
+	          inode,
+	          NULL,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_attributes_read_from_inode(
+	          io_handle,
+	          NULL,
+	          NULL,
+	          NULL,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_attributes_read_from_block(
+	          NULL,
+	          NULL,
+	          inode,
+	          NULL,
+	          0,
+	          NULL,
+	          0,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_attributes_read_from_block(
+	          io_handle,
+	          NULL,
+	          inode,
+	          NULL,
+	          0,
+	          NULL,
+	          300,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
 	result = libfsxfs_attributes_get_value_data_stream(
 	          NULL,
 	          inode,

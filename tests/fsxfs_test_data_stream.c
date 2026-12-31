@@ -33,6 +33,7 @@
 #include "fsxfs_test_libfdata.h"
 #include "fsxfs_test_libfsxfs.h"
 #include "fsxfs_test_macros.h"
+#include "fsxfs_test_memory.h"
 #include "fsxfs_test_unused.h"
 
 #include "../libfsxfs/libfsxfs_data_stream.h"
@@ -56,6 +57,10 @@ int fsxfs_test_data_stream_initialize_from_data(
 	libfdata_stream_t *data_stream = NULL;
 	ssize_t read_count             = 0;
 	int result                     = 0;
+
+#if defined( HAVE_FSXFS_TEST_MEMORY )
+	int test_number                = 0;
+#endif
 
 	result = libfsxfs_data_stream_initialize_from_data(
 	          &data_stream,
@@ -89,12 +94,14 @@ int fsxfs_test_data_stream_initialize_from_data(
 	 read_count,
 	 (ssize_t) 8 );
 
+	result = memory_compare(
+	          buffer,
+	          inline_data,
+	          8 );
+
 	FSXFS_TEST_ASSERT_EQUAL_INT(
-	 "memory_compare",
-	 memory_compare(
-	  buffer,
-	  inline_data,
-	  8 ),
+	 "result",
+	 result,
 	 0 );
 
 	result = libfdata_stream_free(
@@ -118,6 +125,46 @@ int fsxfs_test_data_stream_initialize_from_data(
 	 "result",
 	 result,
 	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+#if defined( HAVE_FSXFS_TEST_MEMORY )
+	for( test_number = 0;
+	     test_number < 6;
+	     test_number++ )
+	{
+		fsxfs_test_malloc_attempts_before_fail = test_number;
+
+		result = libfsxfs_data_stream_initialize_from_data(
+		          &data_stream,
+		          inline_data,
+		          8,
+		          &error );
+
+		if( fsxfs_test_malloc_attempts_before_fail != -1 )
+		{
+			fsxfs_test_malloc_attempts_before_fail = -1;
+
+			if( data_stream != NULL )
+			{
+				libfdata_stream_free(
+				 &data_stream,
+				 NULL );
+			}
+		}
+		else
+		{
+			FSXFS_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			libcerror_error_free(
+			 &error );
+		}
+	}
+#endif /* defined( HAVE_FSXFS_TEST_MEMORY ) */
 
 	libcerror_error_free(
 	 &error );
@@ -409,6 +456,113 @@ int fsxfs_test_data_stream_initialize_from_extents(
 
 	libcerror_error_free(
 	 &error );
+
+	result = libfsxfs_data_stream_initialize_from_extents(
+	          &data_stream,
+	          io_handle,
+	          NULL,
+	          512,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test libfsxfs_data_stream_initialize error cases
+	 */
+	result = libfsxfs_data_stream_initialize(
+	          NULL,
+	          io_handle,
+	          inode,
+	          512,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_data_stream_initialize(
+	          &data_stream,
+	          NULL,
+	          inode,
+	          512,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_data_stream_initialize(
+	          &data_stream,
+	          io_handle,
+	          NULL,
+	          512,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Unsupported fork type in libfsxfs_data_stream_initialize
+	 */
+	inode->fork_type = 0xff;
+
+	result = libfsxfs_data_stream_initialize(
+	          &data_stream,
+	          io_handle,
+	          inode,
+	          512,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Valid inline data via libfsxfs_data_stream_initialize
+	 */
+	inode->fork_type   = LIBFSXFS_FORK_TYPE_INLINE_DATA;
+	inode->inline_data = inode->data;
+
+	result = libfsxfs_data_stream_initialize(
+	          &data_stream,
+	          io_handle,
+	          inode,
+	          8,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfdata_stream_free(
+	          &data_stream,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
 
 	result = libfsxfs_inode_free(
 	          &inode,

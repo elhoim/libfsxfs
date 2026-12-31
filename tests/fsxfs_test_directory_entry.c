@@ -270,6 +270,388 @@ on_error:
 	return( 0 );
 }
 
+/* Tests clone, getters, and string comparison on directory_entry
+ * Returns 1 if successful or 0 if not
+ */
+int fsxfs_test_directory_entry_clone_and_getters(
+     void )
+{
+	uint8_t utf8_string[ 32 ];
+	uint16_t utf16_string[ 32 ];
+	uint16_t utf16_test[ 5 ] = { 't', 'e', 's', 't', 0 };
+
+	libcerror_error_t *error                                = NULL;
+	libfsxfs_directory_entry_t *cloned_directory_entry      = NULL;
+	libfsxfs_directory_entry_t *directory_entry             = NULL;
+	uint64_t inode_number                                   = 0;
+	size_t string_size                                      = 0;
+	int result                                              = 0;
+
+	result = libfsxfs_directory_entry_initialize(
+	          &directory_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	directory_entry->inode_number = 65;
+	directory_entry->name_size    = 4;
+	directory_entry->name[ 0 ]    = 't';
+	directory_entry->name[ 1 ]    = 'e';
+	directory_entry->name[ 2 ]    = 's';
+	directory_entry->name[ 3 ]    = 't';
+
+	/* Test clone regular & NULL source
+	 */
+	result = libfsxfs_directory_entry_clone(
+	          &cloned_directory_entry,
+	          NULL,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FSXFS_TEST_ASSERT_IS_NULL(
+	 "cloned_directory_entry",
+	 cloned_directory_entry );
+
+	result = libfsxfs_directory_entry_clone(
+	          &cloned_directory_entry,
+	          directory_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "cloned_directory_entry",
+	 cloned_directory_entry );
+
+	/* Clone error cases
+	 */
+	result = libfsxfs_directory_entry_clone(
+	          NULL,
+	          directory_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_directory_entry_clone(
+	          &cloned_directory_entry,
+	          directory_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_directory_entry_free(
+	          &cloned_directory_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+#if defined( HAVE_FSXFS_TEST_MEMORY )
+	fsxfs_test_malloc_attempts_before_fail = 0;
+
+	result = libfsxfs_directory_entry_clone(
+	          &cloned_directory_entry,
+	          directory_entry,
+	          &error );
+
+	if( fsxfs_test_malloc_attempts_before_fail != -1 )
+	{
+		fsxfs_test_malloc_attempts_before_fail = -1;
+
+		if( cloned_directory_entry != NULL )
+		{
+			libfsxfs_directory_entry_free(
+			 &cloned_directory_entry,
+			 NULL );
+		}
+	}
+	else
+	{
+		FSXFS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		libcerror_error_free(
+		 &error );
+	}
+	fsxfs_test_memcpy_attempts_before_fail = 0;
+
+	result = libfsxfs_directory_entry_clone(
+	          &cloned_directory_entry,
+	          directory_entry,
+	          &error );
+
+	if( fsxfs_test_memcpy_attempts_before_fail != -1 )
+	{
+		fsxfs_test_memcpy_attempts_before_fail = -1;
+
+		if( cloned_directory_entry != NULL )
+		{
+			libfsxfs_directory_entry_free(
+			 &cloned_directory_entry,
+			 NULL );
+		}
+	}
+	else
+	{
+		FSXFS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		libcerror_error_free(
+		 &error );
+	}
+#endif /* defined( HAVE_FSXFS_TEST_MEMORY ) */
+
+	/* Test getters & error cases
+	 */
+	result = libfsxfs_directory_entry_get_inode_number(
+	          directory_entry,
+	          &inode_number,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FSXFS_TEST_ASSERT_EQUAL_UINT64(
+	 "inode_number",
+	 inode_number,
+	 (uint64_t) 65 );
+
+	result = libfsxfs_directory_entry_get_inode_number(
+	          NULL,
+	          &inode_number,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_directory_entry_get_inode_number(
+	          directory_entry,
+	          NULL,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_directory_entry_get_utf8_name_size(
+	          directory_entry,
+	          &string_size,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_directory_entry_get_utf8_name(
+	          directory_entry,
+	          utf8_string,
+	          32,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_directory_entry_get_utf16_name_size(
+	          directory_entry,
+	          &string_size,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_directory_entry_get_utf16_name(
+	          directory_entry,
+	          utf16_string,
+	          32,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_directory_entry_compare_with_utf8_string(
+	          directory_entry,
+	          (const uint8_t *) "test",
+	          4,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_directory_entry_compare_with_utf16_string(
+	          directory_entry,
+	          utf16_test,
+	          4,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* NULL argument errors for name & compare functions
+	 */
+	result = libfsxfs_directory_entry_get_utf8_name_size(
+	          NULL,
+	          &string_size,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_directory_entry_get_utf8_name(
+	          NULL,
+	          utf8_string,
+	          32,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_directory_entry_get_utf16_name_size(
+	          NULL,
+	          &string_size,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_directory_entry_get_utf16_name(
+	          NULL,
+	          utf16_string,
+	          32,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_directory_entry_compare_with_utf8_string(
+	          NULL,
+	          (const uint8_t *) "test",
+	          4,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_directory_entry_compare_with_utf16_string(
+	          NULL,
+	          utf16_test,
+	          4,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_directory_entry_free(
+	          &directory_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( cloned_directory_entry != NULL )
+	{
+		libfsxfs_directory_entry_free(
+		 &cloned_directory_entry,
+		 NULL );
+	}
+	if( directory_entry != NULL )
+	{
+		libfsxfs_directory_entry_free(
+		 &directory_entry,
+		 NULL );
+	}
+	return( 0 );
+}
+
 #endif /* defined( __GNUC__ ) && !defined( LIBFSXFS_DLL_IMPORT ) */
 
 /* The main program
@@ -296,6 +678,10 @@ int main(
 	FSXFS_TEST_RUN(
 	 "libfsxfs_directory_entry_free",
 	 fsxfs_test_directory_entry_free );
+
+	FSXFS_TEST_RUN(
+	 "libfsxfs_directory_entry_clone_and_getters",
+	 fsxfs_test_directory_entry_clone_and_getters );
 
 #endif /* defined( __GNUC__ ) && !defined( LIBFSXFS_DLL_IMPORT ) */
 

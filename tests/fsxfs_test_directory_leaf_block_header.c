@@ -52,6 +52,102 @@ int fsxfs_test_directory_leaf_block_header_read_data(
 	libfsxfs_directory_leaf_block_header_t *leaf_block_header  = NULL;
 	int result                                                 = 0;
 
+#if defined( HAVE_FSXFS_TEST_MEMORY )
+	int test_number                                            = 0;
+#endif
+
+	/* Initialize error cases
+	 */
+	result = libfsxfs_directory_leaf_block_header_initialize(
+	          NULL,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	leaf_block_header = (libfsxfs_directory_leaf_block_header_t *) 0x12345678UL;
+
+	result = libfsxfs_directory_leaf_block_header_initialize(
+	          &leaf_block_header,
+	          &error );
+
+	leaf_block_header = NULL;
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+#if defined( HAVE_FSXFS_TEST_MEMORY )
+	for( test_number = 0;
+	     test_number < 1;
+	     test_number++ )
+	{
+		fsxfs_test_malloc_attempts_before_fail = test_number;
+
+		result = libfsxfs_directory_leaf_block_header_initialize(
+		          &leaf_block_header,
+		          &error );
+
+		if( fsxfs_test_malloc_attempts_before_fail != -1 )
+		{
+			fsxfs_test_malloc_attempts_before_fail = -1;
+
+			if( leaf_block_header != NULL )
+			{
+				libfsxfs_directory_leaf_block_header_free(
+				 &leaf_block_header,
+				 NULL );
+			}
+		}
+		else
+		{
+			FSXFS_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			libcerror_error_free(
+			 &error );
+		}
+		fsxfs_test_memset_attempts_before_fail = test_number;
+
+		result = libfsxfs_directory_leaf_block_header_initialize(
+		          &leaf_block_header,
+		          &error );
+
+		if( fsxfs_test_memset_attempts_before_fail != -1 )
+		{
+			fsxfs_test_memset_attempts_before_fail = -1;
+
+			if( leaf_block_header != NULL )
+			{
+				libfsxfs_directory_leaf_block_header_free(
+				 &leaf_block_header,
+				 NULL );
+			}
+		}
+		else
+		{
+			FSXFS_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			libcerror_error_free(
+			 &error );
+		}
+	}
+#endif /* defined( HAVE_FSXFS_TEST_MEMORY ) */
+
 	result = libfsxfs_directory_leaf_block_header_initialize(
 	          &leaf_block_header,
 	          &error );

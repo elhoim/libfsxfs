@@ -38,6 +38,7 @@
 #include "fsxfs_test_memory.h"
 #include "fsxfs_test_unused.h"
 
+#include "../libfsxfs/libfsxfs_definitions.h"
 #include "../libfsxfs/libfsxfs_inode_btree.h"
 #include "../libfsxfs/libfsxfs_inode_information.h"
 #include "../libfsxfs/libfsxfs_io_handle.h"
@@ -555,6 +556,431 @@ on_error:
 	return( 0 );
 }
 
+/* Tests 2-level IABT branch node traversal and error cases
+ * Returns 1 if successful or 0 if not
+ */
+int fsxfs_test_inode_btree_branch_node(
+     void )
+{
+	uint8_t blocks[ 1536 ];
+
+	libbfio_handle_t *file_io_handle                = NULL;
+	libcerror_error_t *error                        = NULL;
+	libfsxfs_inode_btree_t *inode_btree             = NULL;
+	libfsxfs_inode_information_t *inode_information = NULL;
+	libfsxfs_io_handle_t *io_handle                 = NULL;
+	void *memset_result                             = NULL;
+	off64_t file_offset                             = 0;
+	int entry_index                                 = 0;
+	int result                                      = 0;
+
+	/* Block 0 (offset 0, 512 bytes): IABT branch node (level = 1, num_records = 2)
+	 *   Max key/value pairs in (512 - 16) = 496 bytes => 496 / 8 = 62 pairs.
+	 *   Keys at offset 16 (4 bytes each): key[0] = 64, key[1] = 192
+	 *   Pointers at offset 16 + 62*4 = 264 (4 bytes each): ptr[0] = 1, ptr[1] = 2
+	 * Block 1 (offset 512): IABT leaf node (level = 0, num_records = 1, startino = 64)
+	 * Block 2 (offset 1024): IABT leaf node (level = 0, num_records = 1, startino = 192)
+	 */
+	memset_result = memory_set(
+	                 blocks,
+	                 0,
+	                 sizeof( blocks ) );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "memset_result",
+	 memset_result );
+
+	/* Branch node at block 0
+	 */
+	blocks[ 0 ] = 'I';
+	blocks[ 1 ] = 'A';
+	blocks[ 2 ] = 'B';
+	blocks[ 3 ] = 'T';
+	byte_stream_copy_from_uint16_big_endian(
+	 &( blocks[ 4 ] ),
+	 1 );
+	byte_stream_copy_from_uint16_big_endian(
+	 &( blocks[ 6 ] ),
+	 2 );
+	memset_result = memory_set(
+	                 &( blocks[ 8 ] ),
+	                 0xff,
+	                 8 );
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "memset_result",
+	 memset_result );
+
+	byte_stream_copy_from_uint32_big_endian(
+	 &( blocks[ 16 ] ),
+	 64 );
+	byte_stream_copy_from_uint32_big_endian(
+	 &( blocks[ 20 ] ),
+	 192 );
+	byte_stream_copy_from_uint32_big_endian(
+	 &( blocks[ 16 + 62 * 4 ] ),
+	 1 );
+	byte_stream_copy_from_uint32_big_endian(
+	 &( blocks[ 16 + 62 * 4 + 4 ] ),
+	 2 );
+
+	/* Leaf node 1 at block 1 (offset 512): startino = 64
+	 */
+	blocks[ 512 + 0 ] = 'I';
+	blocks[ 512 + 1 ] = 'A';
+	blocks[ 512 + 2 ] = 'B';
+	blocks[ 512 + 3 ] = 'T';
+	byte_stream_copy_from_uint16_big_endian(
+	 &( blocks[ 512 + 6 ] ),
+	 1 );
+	memset_result = memory_set(
+	                 &( blocks[ 512 + 8 ] ),
+	                 0xff,
+	                 8 );
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "memset_result",
+	 memset_result );
+	byte_stream_copy_from_uint32_big_endian(
+	 &( blocks[ 512 + 16 ] ),
+	 64 );
+
+	/* Leaf node 2 at block 2 (offset 1024): startino = 192
+	 */
+	blocks[ 1024 + 0 ] = 'I';
+	blocks[ 1024 + 1 ] = 'A';
+	blocks[ 1024 + 2 ] = 'B';
+	blocks[ 1024 + 3 ] = 'T';
+	byte_stream_copy_from_uint16_big_endian(
+	 &( blocks[ 1024 + 6 ] ),
+	 1 );
+	memset_result = memory_set(
+	                 &( blocks[ 1024 + 8 ] ),
+	                 0xff,
+	                 8 );
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "memset_result",
+	 memset_result );
+	byte_stream_copy_from_uint32_big_endian(
+	 &( blocks[ 1024 + 16 ] ),
+	 192 );
+
+	result = libfsxfs_inode_btree_initialize(
+	          &inode_btree,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_inode_information_initialize(
+	          &inode_information,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	inode_information->inode_btree_root_block_number = 0;
+
+	result = libcdata_array_append_entry(
+	          inode_btree->inode_information_array,
+	          &entry_index,
+	          (intptr_t *) inode_information,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	inode_information = NULL;
+
+	result = libfsxfs_io_handle_initialize(
+	          &io_handle,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	io_handle->format_version                       = 4;
+	io_handle->block_size                           = 512;
+	io_handle->allocation_group_size                = 4096;
+	io_handle->inode_size                           = 256;
+	io_handle->number_of_relative_inode_number_bits = 15;
+
+	result = fsxfs_test_open_file_io_handle(
+	          &file_io_handle,
+	          blocks,
+	          sizeof( blocks ),
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Lookup inode in first leaf (65)
+	 */
+	result = libfsxfs_inode_btree_get_inode_by_number(
+	          inode_btree,
+	          io_handle,
+	          file_io_handle,
+	          65,
+	          &file_offset,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT64(
+	 "file_offset",
+	 (int64_t) file_offset,
+	 (int64_t) ( 65 * 256 ) );
+
+	/* Lookup inode in second leaf (195)
+	 */
+	result = libfsxfs_inode_btree_get_inode_by_number(
+	          inode_btree,
+	          io_handle,
+	          file_io_handle,
+	          195,
+	          &file_offset,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT64(
+	 "file_offset",
+	 (int64_t) file_offset,
+	 (int64_t) ( 195 * 256 ) );
+
+	/* Lookup inode below first key (10 -> returns 0)
+	 */
+	result = libfsxfs_inode_btree_get_inode_by_number(
+	          inode_btree,
+	          io_handle,
+	          file_io_handle,
+	          10,
+	          &file_offset,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	/* Lookup inode between leaves (150 -> returns 0)
+	 */
+	result = libfsxfs_inode_btree_get_inode_by_number(
+	          inode_btree,
+	          io_handle,
+	          file_io_handle,
+	          150,
+	          &file_offset,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	/* Test error cases
+	 */
+	result = libfsxfs_inode_btree_get_inode_by_number(
+	          NULL,
+	          io_handle,
+	          file_io_handle,
+	          65,
+	          &file_offset,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_inode_btree_get_inode_by_number(
+	          inode_btree,
+	          NULL,
+	          file_io_handle,
+	          65,
+	          &file_offset,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_inode_btree_get_inode_by_number(
+	          inode_btree,
+	          io_handle,
+	          file_io_handle,
+	          65,
+	          NULL,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_inode_btree_read_inode_information(
+	          NULL,
+	          io_handle,
+	          file_io_handle,
+	          0,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_inode_btree_get_inode_from_branch_node(
+	          NULL,
+	          io_handle,
+	          file_io_handle,
+	          0,
+	          1,
+	          blocks,
+	          496,
+	          65,
+	          0,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_inode_btree_get_inode_from_branch_node(
+	          inode_btree,
+	          io_handle,
+	          file_io_handle,
+	          0,
+	          1,
+	          NULL,
+	          496,
+	          65,
+	          0,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_inode_btree_get_inode_from_branch_node(
+	          inode_btree,
+	          io_handle,
+	          file_io_handle,
+	          0,
+	          1,
+	          blocks,
+	          496,
+	          65,
+	          LIBFSXFS_MAXIMUM_RECURSION_DEPTH + 1,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Clean up
+	 */
+	result = fsxfs_test_close_file_io_handle(
+	          &file_io_handle,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	result = libfsxfs_io_handle_free(
+	          &io_handle,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_inode_btree_free(
+	          &inode_btree,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( file_io_handle != NULL )
+	{
+		libbfio_handle_free(
+		 &file_io_handle,
+		 NULL );
+	}
+	if( inode_information != NULL )
+	{
+		libfsxfs_inode_information_free(
+		 &inode_information,
+		 NULL );
+	}
+	if( io_handle != NULL )
+	{
+		libfsxfs_io_handle_free(
+		 &io_handle,
+		 NULL );
+	}
+	if( inode_btree != NULL )
+	{
+		libfsxfs_inode_btree_free(
+		 &inode_btree,
+		 NULL );
+	}
+	return( 0 );
+}
+
 #endif /* defined( __GNUC__ ) && !defined( LIBFSXFS_DLL_IMPORT ) */
 
 /* The main program
@@ -585,6 +1011,10 @@ int main(
 	FSXFS_TEST_RUN(
 	 "libfsxfs_inode_btree_get_inode_by_number",
 	 fsxfs_test_inode_btree_get_inode_by_number );
+
+	FSXFS_TEST_RUN(
+	 "libfsxfs_inode_btree_branch_node",
+	 fsxfs_test_inode_btree_branch_node );
 
 #endif /* defined( __GNUC__ ) && !defined( LIBFSXFS_DLL_IMPORT ) */
 

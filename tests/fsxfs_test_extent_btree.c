@@ -419,8 +419,163 @@ int fsxfs_test_extent_btree_get_extents_from_node(
 	libcerror_error_free(
 	 &error );
 
+	/* Test additional error cases for root, branch, and node helpers
+	 */
+	result = libfsxfs_extent_btree_get_extents_from_root_node(
+	          NULL,
+	          io_handle,
+	          file_io_handle,
+	          0,
+	          NULL,
+	          0,
+	          extents_array,
+	          0,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_extent_btree_get_extents_from_root_node(
+	          extent_btree,
+	          io_handle,
+	          file_io_handle,
+	          0,
+	          NULL,
+	          0,
+	          extents_array,
+	          0,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_extent_btree_get_extents_from_branch_node(
+	          NULL,
+	          io_handle,
+	          file_io_handle,
+	          1,
+	          NULL,
+	          0,
+	          extents_array,
+	          0,
+	          0,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_extent_btree_get_extents_from_branch_node(
+	          extent_btree,
+	          io_handle,
+	          file_io_handle,
+	          1,
+	          NULL,
+	          0,
+	          extents_array,
+	          0,
+	          0,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_extent_btree_get_extents_from_branch_node(
+	          extent_btree,
+	          io_handle,
+	          file_io_handle,
+	          1,
+	          block_data,
+	          sizeof( block_data ),
+	          extents_array,
+	          0,
+	          -1,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_extent_btree_get_extents_from_node(
+	          NULL,
+	          io_handle,
+	          file_io_handle,
+	          0,
+	          extents_array,
+	          0,
+	          0,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_extent_btree_get_extents_from_node(
+	          extent_btree,
+	          NULL,
+	          file_io_handle,
+	          0,
+	          extents_array,
+	          0,
+	          0,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_extent_btree_get_extents_from_node(
+	          extent_btree,
+	          io_handle,
+	          file_io_handle,
+	          0,
+	          extents_array,
+	          0,
+	          -1,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
 	/* Clean up
 	 */
+
 	result = fsxfs_test_close_file_io_handle(
 	          &file_io_handle,
 	          &error );

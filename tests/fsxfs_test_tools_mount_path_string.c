@@ -21,6 +21,7 @@
 
 #include <common.h>
 #include <memory.h>
+#include <system_string.h>
 #include <types.h>
 
 #if defined( HAVE_STDLIB_H ) || defined( WINAPI )
@@ -874,6 +875,98 @@ int fsxfs_test_tools_mount_path_string_copy_to_file_entry_path(
 	FSXFS_TEST_ASSERT_IS_NOT_NULL(
 	 "error",
 	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test relative path and invalid escape sequences
+	 */
+	result = mount_path_string_copy_to_file_entry_path(
+	          _SYSTEM_STRING( "relative" ),
+	          8,
+	          &file_entry_path,
+	          &file_entry_path_size,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = mount_path_string_copy_to_file_entry_path(
+	          _SYSTEM_STRING( "/\\" ),
+	          2,
+	          &file_entry_path,
+	          &file_entry_path_size,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = mount_path_string_copy_to_file_entry_path(
+	          _SYSTEM_STRING( "/\\x1" ),
+	          4,
+	          &file_entry_path,
+	          &file_entry_path_size,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = mount_path_string_copy_to_file_entry_path(
+	          _SYSTEM_STRING( "/\\xzz" ),
+	          5,
+	          &file_entry_path,
+	          &file_entry_path_size,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = mount_path_string_copy_to_file_entry_path(
+	          _SYSTEM_STRING( "/\\x41" ),
+	          5,
+	          &file_entry_path,
+	          &file_entry_path_size,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = mount_path_string_copy_to_file_entry_path(
+	          _SYSTEM_STRING( "/\\a" ),
+	          3,
+	          &file_entry_path,
+	          &file_entry_path_size,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
 
 	libcerror_error_free(
 	 &error );

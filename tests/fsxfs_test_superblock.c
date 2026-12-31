@@ -850,6 +850,8 @@ int fsxfs_test_superblock_read_file_io_handle(
 	 "error",
 	 error );
 
+	/* Test clean up
+	 */
 	return( 1 );
 
 on_error:
@@ -863,6 +865,589 @@ on_error:
 		libbfio_handle_free(
 		 &file_io_handle,
 		 NULL );
+	}
+	if( superblock != NULL )
+	{
+		libfsxfs_superblock_free(
+		 &superblock,
+		 NULL );
+	}
+	return( 0 );
+}
+
+/* Tests libfsxfs_superblock_read_data validation branches and label getters
+ * Returns 1 if successful or 0 if not
+ */
+int fsxfs_test_superblock_read_data_variants(
+     void )
+{
+	uint8_t data[ 512 ];
+	uint8_t utf8_label[ 32 ];
+	uint16_t utf16_label[ 32 ];
+
+	libcerror_error_t *error          = NULL;
+	libfsxfs_superblock_t *superblock = NULL;
+	void *memcpy_result               = NULL;
+	size_t label_size                 = 0;
+	int result                        = 0;
+
+	result = libfsxfs_superblock_initialize(
+	          &superblock,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test versions 1, 2, 3, 4 (valid) and 6 (unsupported)
+	 */
+	memcpy_result = memory_copy(
+	                 data,
+	                 fsxfs_test_superblock_data1,
+	                 512 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "memcpy_result",
+	 memcpy_result );
+
+	/* Version 1 with feature_flags = 0
+	 */
+	byte_stream_copy_from_uint16_big_endian(
+	 &( data[ 100 ] ),
+	 0x0001 );
+
+	result = libfsxfs_superblock_read_data(
+	          superblock,
+	          data,
+	          512,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Version 2 with feature_flags = 0x0010
+	 */
+	byte_stream_copy_from_uint16_big_endian(
+	 &( data[ 100 ] ),
+	 0x0012 );
+
+	result = libfsxfs_superblock_read_data(
+	          superblock,
+	          data,
+	          512,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Version 3 with feature_flags = 0x0030
+	 */
+	byte_stream_copy_from_uint16_big_endian(
+	 &( data[ 100 ] ),
+	 0x0033 );
+
+	result = libfsxfs_superblock_read_data(
+	          superblock,
+	          data,
+	          512,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Version 4
+	 */
+	byte_stream_copy_from_uint16_big_endian(
+	 &( data[ 100 ] ),
+	 0xb4b4 );
+
+	result = libfsxfs_superblock_read_data(
+	          superblock,
+	          data,
+	          512,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Unsupported version 6
+	 */
+	byte_stream_copy_from_uint16_big_endian(
+	 &( data[ 100 ] ),
+	 0x0006 );
+
+	result = libfsxfs_superblock_read_data(
+	          superblock,
+	          data,
+	          512,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Unsupported feature flag (0x0040) on v5
+	 */
+	memcpy_result = memory_copy(
+	                 data,
+	                 fsxfs_test_superblock_data1,
+	                 512 );
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "memcpy_result",
+	 memcpy_result );
+
+	byte_stream_copy_from_uint16_big_endian(
+	 &( data[ 100 ] ),
+	 0x0045 );
+
+	result = libfsxfs_superblock_read_data(
+	          superblock,
+	          data,
+	          512,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Unsupported block_size = 256
+	 */
+	memcpy_result = memory_copy(
+	                 data,
+	                 fsxfs_test_superblock_data1,
+	                 512 );
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "memcpy_result",
+	 memcpy_result );
+
+	byte_stream_copy_from_uint32_big_endian(
+	 &( data[ 4 ] ),
+	 256 );
+
+	result = libfsxfs_superblock_read_data(
+	          superblock,
+	          data,
+	          512,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Unsupported sector_size = 256
+	 */
+	memcpy_result = memory_copy(
+	                 data,
+	                 fsxfs_test_superblock_data1,
+	                 512 );
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "memcpy_result",
+	 memcpy_result );
+
+	byte_stream_copy_from_uint16_big_endian(
+	 &( data[ 102 ] ),
+	 256 );
+
+	result = libfsxfs_superblock_read_data(
+	          superblock,
+	          data,
+	          512,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Unsupported inode_size = 128
+	 */
+	memcpy_result = memory_copy(
+	                 data,
+	                 fsxfs_test_superblock_data1,
+	                 512 );
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "memcpy_result",
+	 memcpy_result );
+
+	byte_stream_copy_from_uint16_big_endian(
+	 &( data[ 104 ] ),
+	 128 );
+
+	result = libfsxfs_superblock_read_data(
+	          superblock,
+	          data,
+	          512,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Invalid directory_block_size_log2 = 32 and overflow = 25
+	 */
+	memcpy_result = memory_copy(
+	                 data,
+	                 fsxfs_test_superblock_data1,
+	                 512 );
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "memcpy_result",
+	 memcpy_result );
+
+	data[ 192 ] = 32;
+
+	result = libfsxfs_superblock_read_data(
+	          superblock,
+	          data,
+	          512,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	data[ 192 ] = 25;
+
+	result = libfsxfs_superblock_read_data(
+	          superblock,
+	          data,
+	          512,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Invalid allocation_group_size = 4
+	 */
+	memcpy_result = memory_copy(
+	                 data,
+	                 fsxfs_test_superblock_data1,
+	                 512 );
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "memcpy_result",
+	 memcpy_result );
+
+	byte_stream_copy_from_uint32_big_endian(
+	 &( data[ 84 ] ),
+	 4 );
+
+	result = libfsxfs_superblock_read_data(
+	          superblock,
+	          data,
+	          512,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Mismatch between allocation_group_size and log2
+	 */
+	memcpy_result = memory_copy(
+	                 data,
+	                 fsxfs_test_superblock_data1,
+	                 512 );
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "memcpy_result",
+	 memcpy_result );
+
+	data[ 124 ] = 10;
+
+	result = libfsxfs_superblock_read_data(
+	          superblock,
+	          data,
+	          512,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Invalid number_of_inodes_per_block_log2 = 0 and mismatch
+	 */
+	memcpy_result = memory_copy(
+	                 data,
+	                 fsxfs_test_superblock_data1,
+	                 512 );
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "memcpy_result",
+	 memcpy_result );
+
+	data[ 123 ] = 0;
+
+	result = libfsxfs_superblock_read_data(
+	          superblock,
+	          data,
+	          512,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	data[ 123 ] = 4;
+
+	result = libfsxfs_superblock_read_data(
+	          superblock,
+	          data,
+	          512,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	/* v5 data_size too small (< sizeof(fsxfs_superblock_v5_t))
+	 */
+	memcpy_result = memory_copy(
+	                 data,
+	                 fsxfs_test_superblock_data1,
+	                 512 );
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "memcpy_result",
+	 memcpy_result );
+
+	result = libfsxfs_superblock_read_data(
+	          superblock,
+	          data,
+	          208,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Unsupported v5 incompatible_features_flags
+	 */
+	byte_stream_copy_from_uint32_big_endian(
+	 &( data[ 216 ] ),
+	 0x00000010UL );
+
+	result = libfsxfs_superblock_read_data(
+	          superblock,
+	          data,
+	          512,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Unsupported v5 journal_incompatible_features_flags
+	 */
+	memcpy_result = memory_copy(
+	                 data,
+	                 fsxfs_test_superblock_data1,
+	                 512 );
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "memcpy_result",
+	 memcpy_result );
+
+	byte_stream_copy_from_uint32_big_endian(
+	 &( data[ 220 ] ),
+	 0x00000001UL );
+
+	result = libfsxfs_superblock_read_data(
+	          superblock,
+	          data,
+	          512,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Valid v5 read followed by label getters + error cases
+	 */
+	result = libfsxfs_superblock_read_data(
+	          superblock,
+	          fsxfs_test_superblock_data1,
+	          512,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_superblock_get_utf8_volume_label_size(
+	          superblock,
+	          &label_size,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_superblock_get_utf8_volume_label(
+	          superblock,
+	          utf8_label,
+	          32,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_superblock_get_utf16_volume_label_size(
+	          superblock,
+	          &label_size,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_superblock_get_utf16_volume_label(
+	          superblock,
+	          utf16_label,
+	          32,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Label getter error cases
+	 */
+	result = libfsxfs_superblock_get_utf8_volume_label_size(
+	          NULL,
+	          &label_size,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_superblock_get_utf8_volume_label(
+	          NULL,
+	          utf8_label,
+	          32,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_superblock_get_utf16_volume_label_size(
+	          NULL,
+	          &label_size,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_superblock_get_utf16_volume_label(
+	          NULL,
+	          utf16_label,
+	          32,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_superblock_free(
+	          &superblock,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
 	}
 	if( superblock != NULL )
 	{
@@ -908,8 +1493,9 @@ int main(
 	 "libfsxfs_superblock_read_file_io_handle",
 	 fsxfs_test_superblock_read_file_io_handle );
 
-	/* TODO add additional tests
-	 */
+	FSXFS_TEST_RUN(
+	 "libfsxfs_superblock_read_data_variants",
+	 fsxfs_test_superblock_read_data_variants );
 
 #endif /* defined( __GNUC__ ) && !defined( LIBFSXFS_DLL_IMPORT ) */
 
