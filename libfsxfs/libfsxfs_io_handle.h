@@ -84,7 +84,7 @@ struct libfsxfs_io_handle
 	 */
 	uint8_t number_of_relative_inode_number_bits;
 
-	/* Value to indicate if abort was signalled
+	/* Value to indicate if abort was signaled
 	 */
 	int abort;
 };

@@ -100,7 +100,7 @@ int pyfsxfs_file_object_io_handle_initialize(
 		 "%s: unable to clear file object IO handle.",
 		 function );
 
-		memory_free(
+		PyMem_Free(
 		 *file_object_io_handle );
 
 		*file_object_io_handle = NULL;

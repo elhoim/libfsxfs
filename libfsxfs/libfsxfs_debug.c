@@ -323,12 +323,12 @@ void libfsxfs_debug_print_file_mode(
 	if( ( file_mode & 0x0400 ) != 0 )
 	{
 		libcnotify_printf(
-		 "\tSet group identifer (GID) on execution (S_ISGID)\n" );
+		 "\tSet group identifier (GID) on execution (S_ISGID)\n" );
 	}
 	if( ( file_mode & 0x0800 ) != 0 )
 	{
 		libcnotify_printf(
-		 "\tSet user identifer (UID) on execution (S_ISUID)\n" );
+		 "\tSet user identifier (UID) on execution (S_ISUID)\n" );
 	}
 	switch( file_mode & 0xf000 )
 	{

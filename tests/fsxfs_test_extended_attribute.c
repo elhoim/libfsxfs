@@ -34,6 +34,7 @@
 #include "fsxfs_test_libcerror.h"
 #include "fsxfs_test_libfsxfs.h"
 #include "fsxfs_test_macros.h"
+#include "fsxfs_test_memory.h"
 #include "fsxfs_test_unused.h"
 
 #include "../libfsxfs/libfsxfs_attribute_values.h"
@@ -74,6 +75,11 @@ int fsxfs_test_extended_attribute_inline(
 	int entry_index                                   = 0;
 	int number_of_extents                             = 0;
 	int result                                        = 0;
+
+#if defined( HAVE_FSXFS_TEST_MEMORY )
+	libfsxfs_extended_attribute_t *mem_attribute      = NULL;
+	int test_number                                   = 0;
+#endif
 
 	if( memory_set(
 	     dummy_image,
@@ -286,12 +292,14 @@ int fsxfs_test_extended_attribute_inline(
 	 read_count,
 	 (ssize_t) 11 );
 
+	result = memory_compare(
+	          read_buffer,
+	          "hello_xattr",
+	          11 );
+
 	FSXFS_TEST_ASSERT_EQUAL_INT(
-	 "memory_compare",
-	 memory_compare(
-	  read_buffer,
-	  "hello_xattr",
-	  11 ),
+	 "result",
+	 result,
 	 0 );
 
 	result = libfsxfs_extended_attribute_get_offset(
@@ -332,12 +340,14 @@ int fsxfs_test_extended_attribute_inline(
 	 read_count,
 	 (ssize_t) 5 );
 
+	result = memory_compare(
+	          read_buffer,
+	          "xattr",
+	          5 );
+
 	FSXFS_TEST_ASSERT_EQUAL_INT(
-	 "memory_compare",
-	 memory_compare(
-	  read_buffer,
-	  "xattr",
-	  5 ),
+	 "result",
+	 result,
 	 0 );
 
 	result = libfsxfs_extended_attribute_get_number_of_extents(
@@ -375,7 +385,332 @@ int fsxfs_test_extended_attribute_inline(
 
 	/* Test error cases
 	 */
+	result = libfsxfs_extended_attribute_initialize(
+	          NULL,
+	          io_handle,
+	          file_io_handle,
+	          file_system,
+	          inode,
+	          attribute_values,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+#if defined( HAVE_FSXFS_TEST_MEMORY )
+
+	for( test_number = 0;
+	     test_number < 2;
+	     test_number++ )
+	{
+		fsxfs_test_malloc_attempts_before_fail = test_number;
+
+		result = libfsxfs_extended_attribute_initialize(
+		          &mem_attribute,
+		          io_handle,
+		          file_io_handle,
+		          file_system,
+		          inode,
+		          attribute_values,
+		          &error );
+
+		if( fsxfs_test_malloc_attempts_before_fail != -1 )
+		{
+			fsxfs_test_malloc_attempts_before_fail = -1;
+
+			if( mem_attribute != NULL )
+			{
+				libfsxfs_extended_attribute_free(
+				 &mem_attribute,
+				 NULL );
+			}
+			break;
+		}
+		FSXFS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		libcerror_error_free(
+		 &error );
+	}
+	fsxfs_test_memset_attempts_before_fail = 0;
+
+	result = libfsxfs_extended_attribute_initialize(
+	          &mem_attribute,
+	          io_handle,
+	          file_io_handle,
+	          file_system,
+	          inode,
+	          attribute_values,
+	          &error );
+
+	if( fsxfs_test_memset_attempts_before_fail != -1 )
+	{
+		fsxfs_test_memset_attempts_before_fail = -1;
+
+		if( mem_attribute != NULL )
+		{
+			libfsxfs_extended_attribute_free(
+			 &mem_attribute,
+			 NULL );
+		}
+	}
+	else
+	{
+		FSXFS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		libcerror_error_free(
+		 &error );
+	}
+#endif /* defined( HAVE_FSXFS_TEST_MEMORY ) */
+
+	result = libfsxfs_extended_attribute_get_utf8_name_size(
+	          extended_attribute,
+	          NULL,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_extended_attribute_get_utf8_name(
+	          extended_attribute,
+	          NULL,
+	          sizeof( utf8_name ),
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_extended_attribute_get_utf16_name_size(
+	          extended_attribute,
+	          NULL,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_extended_attribute_get_utf16_name(
+	          extended_attribute,
+	          NULL,
+	          32,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_extended_attribute_initialize(
+	          &extended_attribute,
+	          io_handle,
+	          file_io_handle,
+	          file_system,
+	          inode,
+	          attribute_values,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
 	result = libfsxfs_extended_attribute_free(
+	          NULL,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_extended_attribute_get_utf8_name_size(
+	          NULL,
+	          &name_size,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_extended_attribute_get_utf8_name(
+	          NULL,
+	          utf8_name,
+	          sizeof( utf8_name ),
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_extended_attribute_get_utf16_name_size(
+	          NULL,
+	          &name_size,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_extended_attribute_get_utf16_name(
+	          NULL,
+	          utf16_name,
+	          32,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	read_count = libfsxfs_extended_attribute_read_buffer(
+	              NULL,
+	              read_buffer,
+	              11,
+	              &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_SSIZE(
+	 "read_count",
+	 read_count,
+	 (ssize_t) -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	read_count = libfsxfs_extended_attribute_read_buffer(
+	              extended_attribute,
+	              NULL,
+	              11,
+	              &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_SSIZE(
+	 "read_count",
+	 read_count,
+	 (ssize_t) -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	read_count = libfsxfs_extended_attribute_read_buffer_at_offset(
+	              NULL,
+	              read_buffer,
+	              5,
+	              0,
+	              &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_SSIZE(
+	 "read_count",
+	 read_count,
+	 (ssize_t) -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	read_count = libfsxfs_extended_attribute_read_buffer_at_offset(
+	              extended_attribute,
+	              read_buffer,
+	              5,
+	              -1,
+	              &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_SSIZE(
+	 "read_count",
+	 read_count,
+	 (ssize_t) -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	offset = libfsxfs_extended_attribute_seek_offset(
+	          NULL,
+	          0,
+	          SEEK_SET,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT64(
+	 "offset",
+	 offset,
+	 (int64_t) -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	offset = libfsxfs_extended_attribute_seek_offset(
+	          extended_attribute,
+	          -1,
+	          SEEK_SET,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT64(
+	 "offset",
+	 offset,
+	 (int64_t) -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_extended_attribute_get_offset(
+	          NULL,
+	          &offset,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_extended_attribute_get_offset(
+	          extended_attribute,
 	          NULL,
 	          &error );
 
@@ -390,6 +725,125 @@ int fsxfs_test_extended_attribute_inline(
 	result = libfsxfs_extended_attribute_get_size(
 	          NULL,
 	          &size,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_extended_attribute_get_size(
+	          extended_attribute,
+	          NULL,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_extended_attribute_get_number_of_extents(
+	          NULL,
+	          &number_of_extents,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_extended_attribute_get_number_of_extents(
+	          extended_attribute,
+	          NULL,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_extended_attribute_get_extent_by_index(
+	          NULL,
+	          0,
+	          &extent_offset,
+	          &extent_size,
+	          &extent_flags,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_extended_attribute_get_extent_by_index(
+	          extended_attribute,
+	          -1,
+	          &extent_offset,
+	          &extent_size,
+	          &extent_flags,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_extended_attribute_get_extent_by_index(
+	          extended_attribute,
+	          0,
+	          NULL,
+	          &extent_size,
+	          &extent_flags,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_extended_attribute_get_extent_by_index(
+	          extended_attribute,
+	          0,
+	          &extent_offset,
+	          NULL,
+	          &extent_flags,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_extended_attribute_get_extent_by_index(
+	          extended_attribute,
+	          0,
+	          &extent_offset,
+	          &extent_size,
+	          NULL,
 	          &error );
 
 	FSXFS_TEST_ASSERT_EQUAL_INT(

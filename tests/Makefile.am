@@ -54,6 +54,7 @@ check_PROGRAMS = \
 	fsxfs_test_btree_header \
 	fsxfs_test_buffer_data_handle \
 	fsxfs_test_data_stream \
+	fsxfs_test_debug \
 	fsxfs_test_directory \
 	fsxfs_test_directory_entry \
 	fsxfs_test_directory_leaf_block_header \
@@ -77,7 +78,11 @@ check_PROGRAMS = \
 	fsxfs_test_notify \
 	fsxfs_test_superblock \
 	fsxfs_test_support \
+	fsxfs_test_tools_getopt \
 	fsxfs_test_tools_info_handle \
+	fsxfs_test_tools_mount_file_entry \
+	fsxfs_test_tools_mount_file_system \
+	fsxfs_test_tools_mount_handle \
 	fsxfs_test_tools_mount_path_string \
 	fsxfs_test_tools_output \
 	fsxfs_test_tools_signal \
@@ -317,12 +322,35 @@ fsxfs_test_data_stream_SOURCES = \
 	fsxfs_test_libfdata.h \
 	fsxfs_test_libfsxfs.h \
 	fsxfs_test_macros.h \
+	fsxfs_test_memory.c fsxfs_test_memory.h \
 	fsxfs_test_unused.h
 
 fsxfs_test_data_stream_LDADD = \
 	@LIBFDATA_LIBADD@ \
 	@LIBFCACHE_LIBADD@ \
 	@LIBCNOTIFY_LIBADD@ \
+	@LIBCDATA_LIBADD@ \
+	../libfsxfs/libfsxfs.la \
+	@LIBCERROR_LIBADD@
+
+fsxfs_test_debug_SOURCES = \
+	fsxfs_test_debug.c \
+	fsxfs_test_functions.c fsxfs_test_functions.h \
+	fsxfs_test_libbfio.h \
+	fsxfs_test_libcerror.h \
+	fsxfs_test_libfsxfs.h \
+	fsxfs_test_macros.h \
+	fsxfs_test_memory.c fsxfs_test_memory.h \
+	fsxfs_test_unused.h
+
+fsxfs_test_debug_LDADD = \
+	@LIBBFIO_LIBADD@ \
+	@LIBCPATH_LIBADD@ \
+	@LIBCFILE_LIBADD@ \
+	@LIBUNA_LIBADD@ \
+	@LIBCSPLIT_LIBADD@ \
+	@LIBCNOTIFY_LIBADD@ \
+	@LIBCLOCALE_LIBADD@ \
 	@LIBCDATA_LIBADD@ \
 	../libfsxfs/libfsxfs.la \
 	@LIBCERROR_LIBADD@
@@ -417,6 +445,7 @@ fsxfs_test_extended_attribute_SOURCES = \
 	fsxfs_test_libcerror.h \
 	fsxfs_test_libfsxfs.h \
 	fsxfs_test_macros.h \
+	fsxfs_test_memory.c fsxfs_test_memory.h \
 	fsxfs_test_unused.h
 
 fsxfs_test_extended_attribute_LDADD = \
@@ -493,7 +522,10 @@ fsxfs_test_extents_LDADD = \
 	@LIBCERROR_LIBADD@
 
 fsxfs_test_file_entry_SOURCES = \
+	fsxfs_test_data.c fsxfs_test_data.h \
 	fsxfs_test_file_entry.c \
+	fsxfs_test_functions.c fsxfs_test_functions.h \
+	fsxfs_test_libbfio.h \
 	fsxfs_test_libcerror.h \
 	fsxfs_test_libfsxfs.h \
 	fsxfs_test_macros.h \
@@ -501,6 +533,14 @@ fsxfs_test_file_entry_SOURCES = \
 	fsxfs_test_unused.h
 
 fsxfs_test_file_entry_LDADD = \
+	@LIBBFIO_LIBADD@ \
+	@LIBCPATH_LIBADD@ \
+	@LIBCFILE_LIBADD@ \
+	@LIBUNA_LIBADD@ \
+	@LIBCSPLIT_LIBADD@ \
+	@LIBCNOTIFY_LIBADD@ \
+	@LIBCLOCALE_LIBADD@ \
+	@LIBCDATA_LIBADD@ \
 	../libfsxfs/libfsxfs.la \
 	@LIBCERROR_LIBADD@
 
@@ -685,6 +725,7 @@ fsxfs_test_superblock_LDADD = \
 	@LIBCERROR_LIBADD@
 
 fsxfs_test_support_SOURCES = \
+	fsxfs_test_data.c fsxfs_test_data.h \
 	fsxfs_test_functions.c fsxfs_test_functions.h \
 	fsxfs_test_getopt.c fsxfs_test_getopt.h \
 	fsxfs_test_libbfio.h \
@@ -710,10 +751,22 @@ fsxfs_test_support_LDADD = \
 	../libfsxfs/libfsxfs.la \
 	@LIBCERROR_LIBADD@
 
+fsxfs_test_tools_getopt_SOURCES = \
+	../fsxfstools/fsxfstools_getopt.c ../fsxfstools/fsxfstools_getopt.h \
+	fsxfs_test_macros.h \
+	fsxfs_test_tools_getopt.c \
+	fsxfs_test_unused.h
+
+fsxfs_test_tools_getopt_LDADD = \
+	@LIBCNOTIFY_LIBADD@ \
+	../libfsxfs/libfsxfs.la
+
 fsxfs_test_tools_info_handle_SOURCES = \
 	../fsxfstools/digest_hash.c ../fsxfstools/digest_hash.h \
 	../fsxfstools/info_handle.c ../fsxfstools/info_handle.h \
+	fsxfs_test_data.c fsxfs_test_data.h \
 	fsxfs_test_libcerror.h \
+	fsxfs_test_libfsxfs.h \
 	fsxfs_test_macros.h \
 	fsxfs_test_memory.c fsxfs_test_memory.h \
 	fsxfs_test_tools_info_handle.c \
@@ -734,6 +787,87 @@ fsxfs_test_tools_info_handle_LDADD = \
 	../libfsxfs/libfsxfs.la \
 	@LIBCERROR_LIBADD@ \
 	@LIBCRYPTO_LIBADD@ \
+	@LIBDL_LIBADD@
+
+fsxfs_test_tools_mount_file_entry_SOURCES = \
+	../fsxfstools/mount_file_entry.c ../fsxfstools/mount_file_entry.h \
+	../fsxfstools/mount_file_system.c ../fsxfstools/mount_file_system.h \
+	../fsxfstools/mount_path_string.c ../fsxfstools/mount_path_string.h \
+	fsxfs_test_data.c fsxfs_test_data.h \
+	fsxfs_test_functions.c fsxfs_test_functions.h \
+	fsxfs_test_libbfio.h \
+	fsxfs_test_libcerror.h \
+	fsxfs_test_libcpath.h \
+	fsxfs_test_libfsxfs.h \
+	fsxfs_test_macros.h \
+	fsxfs_test_memory.c fsxfs_test_memory.h \
+	fsxfs_test_tools_mount_file_entry.c \
+	fsxfs_test_unused.h
+
+fsxfs_test_tools_mount_file_entry_LDADD = \
+	@LIBBFIO_LIBADD@ \
+	@LIBCPATH_LIBADD@ \
+	@LIBCFILE_LIBADD@ \
+	@LIBUNA_LIBADD@ \
+	@LIBCSPLIT_LIBADD@ \
+	@LIBCNOTIFY_LIBADD@ \
+	@LIBCLOCALE_LIBADD@ \
+	@LIBCDATA_LIBADD@ \
+	../libfsxfs/libfsxfs.la \
+	@LIBCERROR_LIBADD@ \
+	@LIBDL_LIBADD@
+
+fsxfs_test_tools_mount_file_system_SOURCES = \
+	../fsxfstools/mount_file_system.c ../fsxfstools/mount_file_system.h \
+	../fsxfstools/mount_path_string.c ../fsxfstools/mount_path_string.h \
+	fsxfs_test_data.c fsxfs_test_data.h \
+	fsxfs_test_functions.c fsxfs_test_functions.h \
+	fsxfs_test_libbfio.h \
+	fsxfs_test_libcerror.h \
+	fsxfs_test_libcpath.h \
+	fsxfs_test_libfsxfs.h \
+	fsxfs_test_macros.h \
+	fsxfs_test_memory.c fsxfs_test_memory.h \
+	fsxfs_test_tools_mount_file_system.c \
+	fsxfs_test_unused.h
+
+fsxfs_test_tools_mount_file_system_LDADD = \
+	@LIBBFIO_LIBADD@ \
+	@LIBCPATH_LIBADD@ \
+	@LIBCFILE_LIBADD@ \
+	@LIBUNA_LIBADD@ \
+	@LIBCSPLIT_LIBADD@ \
+	@LIBCNOTIFY_LIBADD@ \
+	@LIBCLOCALE_LIBADD@ \
+	@LIBCDATA_LIBADD@ \
+	../libfsxfs/libfsxfs.la \
+	@LIBCERROR_LIBADD@ \
+	@LIBDL_LIBADD@
+
+fsxfs_test_tools_mount_handle_SOURCES = \
+	../fsxfstools/mount_file_entry.c ../fsxfstools/mount_file_entry.h \
+	../fsxfstools/mount_file_system.c ../fsxfstools/mount_file_system.h \
+	../fsxfstools/mount_handle.c ../fsxfstools/mount_handle.h \
+	../fsxfstools/mount_path_string.c ../fsxfstools/mount_path_string.h \
+	fsxfs_test_data.c fsxfs_test_data.h \
+	fsxfs_test_libcerror.h \
+	fsxfs_test_libcpath.h \
+	fsxfs_test_macros.h \
+	fsxfs_test_memory.c fsxfs_test_memory.h \
+	fsxfs_test_tools_mount_handle.c \
+	fsxfs_test_unused.h
+
+fsxfs_test_tools_mount_handle_LDADD = \
+	@LIBBFIO_LIBADD@ \
+	@LIBCPATH_LIBADD@ \
+	@LIBCFILE_LIBADD@ \
+	@LIBUNA_LIBADD@ \
+	@LIBCSPLIT_LIBADD@ \
+	@LIBCNOTIFY_LIBADD@ \
+	@LIBCLOCALE_LIBADD@ \
+	@LIBCDATA_LIBADD@ \
+	../libfsxfs/libfsxfs.la \
+	@LIBCERROR_LIBADD@ \
 	@LIBDL_LIBADD@
 
 fsxfs_test_tools_mount_path_string_SOURCES = \
@@ -773,6 +907,7 @@ fsxfs_test_tools_signal_LDADD = \
 	@LIBCERROR_LIBADD@
 
 fsxfs_test_volume_SOURCES = \
+	fsxfs_test_data.c fsxfs_test_data.h \
 	fsxfs_test_functions.c fsxfs_test_functions.h \
 	fsxfs_test_getopt.c fsxfs_test_getopt.h \
 	fsxfs_test_libbfio.h \
@@ -816,6 +951,7 @@ atconfig: $(top_builddir)/config.status
 check-build: $(check_PROGRAMS)
 
 check-local: $(check_AUTOTESTS)
+	@find $(top_builddir) -type f -name '*.gcda' -exec rm -f {} +
 	@fail=0; \
 	for test_suite in $(check_AUTOTESTS); do \
 		$(AM_TESTS_ENVIRONMENT) $(SHELL) "./$$test_suite" $(TESTSUITEFLAGS) || fail=1; \
