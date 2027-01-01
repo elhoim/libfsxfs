@@ -310,6 +310,12 @@ int libfsxfs_file_entry_get_number_of_sub_file_entries(
      int *number_of_sub_entries,
      libcerror_error_t **error );
 
+int libfsxfs_internal_file_entry_get_sub_file_entry_by_directory_entry(
+     libfsxfs_internal_file_entry_t *internal_file_entry,
+     libfsxfs_directory_entry_t *sub_directory_entry,
+     libfsxfs_file_entry_t **sub_file_entry,
+     libcerror_error_t **error );
+
 LIBFSXFS_EXTERN \
 int libfsxfs_file_entry_get_sub_file_entry_by_index(
      libfsxfs_file_entry_t *file_entry,

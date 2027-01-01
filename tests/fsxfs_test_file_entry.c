@@ -1202,7 +1202,7 @@ int fsxfs_test_file_entry_sub_file_entries(
 	result = libfsxfs_file_entry_free( &sub_file_entry, &error );
 	FSXFS_TEST_ASSERT_EQUAL_INT( "result", result, 1 );
 
-	/* Lookup of existing name currently returns -1 (unimplemented TODO in library)
+	/* Lookup by name
 	 */
 	result = libfsxfs_file_entry_get_sub_file_entry_by_utf8_name(
 	          file_entry,
@@ -1210,8 +1210,11 @@ int fsxfs_test_file_entry_sub_file_entries(
 	          6,
 	          &sub_file_entry,
 	          &error );
-	FSXFS_TEST_ASSERT_EQUAL_INT( "result", result, -1 );
-	FSXFS_TEST_ASSERT_IS_NULL( "sub_file_entry", sub_file_entry );
+	FSXFS_TEST_ASSERT_EQUAL_INT( "result", result, 1 );
+	FSXFS_TEST_ASSERT_IS_NOT_NULL( "sub_file_entry", sub_file_entry );
+
+	result = libfsxfs_file_entry_free( &sub_file_entry, &error );
+	FSXFS_TEST_ASSERT_EQUAL_INT( "result", result, 1 );
 
 	result = libfsxfs_file_entry_get_sub_file_entry_by_utf8_name(
 	          file_entry,
@@ -1228,8 +1231,11 @@ int fsxfs_test_file_entry_sub_file_entries(
 	          8,
 	          &sub_file_entry,
 	          &error );
-	FSXFS_TEST_ASSERT_EQUAL_INT( "result", result, -1 );
-	FSXFS_TEST_ASSERT_IS_NULL( "sub_file_entry", sub_file_entry );
+	FSXFS_TEST_ASSERT_EQUAL_INT( "result", result, 1 );
+	FSXFS_TEST_ASSERT_IS_NOT_NULL( "sub_file_entry", sub_file_entry );
+
+	result = libfsxfs_file_entry_free( &sub_file_entry, &error );
+	FSXFS_TEST_ASSERT_EQUAL_INT( "result", result, 1 );
 
 	result = libfsxfs_file_entry_get_sub_file_entry_by_utf16_name(
 	          file_entry,
@@ -1288,6 +1294,271 @@ int fsxfs_test_file_entry_sub_file_entries(
 
 	result = libfsxfs_file_entry_free( &file_entry, &error );
 	FSXFS_TEST_ASSERT_EQUAL_INT( "result", result, 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( sub_file_entry != NULL )
+	{
+		libfsxfs_file_entry_free(
+		 &sub_file_entry,
+		 NULL );
+	}
+	if( file_entry != NULL )
+	{
+		libfsxfs_file_entry_free(
+		 &file_entry,
+		 NULL );
+	}
+	return( 0 );
+}
+
+/* Tests the libfsxfs_file_entry_get_sub_file_entry_by_utf8_name and libfsxfs_file_entry_get_sub_file_entry_by_utf16_name functions
+ * Returns 1 if successful or 0 if not
+ */
+int fsxfs_test_file_entry_get_sub_file_entry_by_name(
+     libfsxfs_volume_t *volume )
+{
+	uint16_t utf16_name[ 9 ] = { 'f', 'i', 'l', 'e', '.', 't', 'x', 't', 0 };
+
+	libcerror_error_t *error              = NULL;
+	libfsxfs_file_entry_t *file_entry     = NULL;
+	libfsxfs_file_entry_t *sub_file_entry = NULL;
+	uint64_t inode_number                 = 0;
+	int result                            = 0;
+
+	/* Test if the sub file entry of a directory is the one with the name
+	 */
+	result = libfsxfs_volume_get_root_directory(
+	          volume,
+	          &file_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "file_entry",
+	 file_entry );
+
+	FSXFS_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libfsxfs_file_entry_get_sub_file_entry_by_utf8_name(
+	          file_entry,
+	          (const uint8_t *) "subdir",
+	          6,
+	          &sub_file_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "sub_file_entry",
+	 sub_file_entry );
+
+	FSXFS_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libfsxfs_file_entry_get_inode_number(
+	          sub_file_entry,
+	          &inode_number,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FSXFS_TEST_ASSERT_EQUAL_UINT64(
+	 "inode_number",
+	 inode_number,
+	 (uint64_t) FSXFS_TEST_DATA_SUBDIR_INODE_NUMBER );
+
+	FSXFS_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libfsxfs_file_entry_free(
+	          &sub_file_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FSXFS_TEST_ASSERT_IS_NULL(
+	 "sub_file_entry",
+	 sub_file_entry );
+
+	FSXFS_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libfsxfs_file_entry_get_sub_file_entry_by_utf16_name(
+	          file_entry,
+	          utf16_name,
+	          8,
+	          &sub_file_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "sub_file_entry",
+	 sub_file_entry );
+
+	FSXFS_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libfsxfs_file_entry_get_inode_number(
+	          sub_file_entry,
+	          &inode_number,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FSXFS_TEST_ASSERT_EQUAL_UINT64(
+	 "inode_number",
+	 inode_number,
+	 (uint64_t) FSXFS_TEST_DATA_FILE_INODE_NUMBER );
+
+	FSXFS_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libfsxfs_file_entry_free(
+	          &sub_file_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FSXFS_TEST_ASSERT_IS_NULL(
+	 "sub_file_entry",
+	 sub_file_entry );
+
+	FSXFS_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libfsxfs_file_entry_free(
+	          &file_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FSXFS_TEST_ASSERT_IS_NULL(
+	 "file_entry",
+	 file_entry );
+
+	FSXFS_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Test a file entry that is not a directory
+	 */
+	result = libfsxfs_volume_get_file_entry_by_utf8_path(
+	          volume,
+	          (const uint8_t *) "/file.txt",
+	          9,
+	          &file_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "file_entry",
+	 file_entry );
+
+	FSXFS_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libfsxfs_file_entry_get_sub_file_entry_by_utf8_name(
+	          file_entry,
+	          (const uint8_t *) "subdir",
+	          6,
+	          &sub_file_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	FSXFS_TEST_ASSERT_IS_NULL(
+	 "sub_file_entry",
+	 sub_file_entry );
+
+	FSXFS_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libfsxfs_file_entry_get_sub_file_entry_by_utf16_name(
+	          file_entry,
+	          utf16_name,
+	          8,
+	          &sub_file_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	FSXFS_TEST_ASSERT_IS_NULL(
+	 "sub_file_entry",
+	 sub_file_entry );
+
+	FSXFS_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libfsxfs_file_entry_free(
+	          &file_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FSXFS_TEST_ASSERT_IS_NULL(
+	 "file_entry",
+	 file_entry );
+
+	FSXFS_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
 
 	return( 1 );
 
@@ -2108,6 +2379,11 @@ int main(
 	FSXFS_TEST_RUN_WITH_ARGS(
 	 "fsxfs_test_file_entry_sub_file_entries",
 	 fsxfs_test_file_entry_sub_file_entries,
+	 volume );
+
+	FSXFS_TEST_RUN_WITH_ARGS(
+	 "fsxfs_test_file_entry_get_sub_file_entry_by_name",
+	 fsxfs_test_file_entry_get_sub_file_entry_by_name,
 	 volume );
 
 	FSXFS_TEST_RUN_WITH_ARGS(
