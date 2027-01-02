@@ -1250,6 +1250,544 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the mount_file_entry functions on a whiteout
+ * Returns 1 if successful or 0 if not
+ */
+int fsxfs_test_tools_mount_file_entry_whiteout(
+     void )
+{
+	libbfio_handle_t *file_io_handle        = NULL;
+	libcerror_error_t *error                = NULL;
+	libfsxfs_file_entry_t *fsxfs_file_entry = NULL;
+	libfsxfs_volume_t *volume               = NULL;
+	mount_file_entry_t *file_entry          = NULL;
+	mount_file_system_t *file_system        = NULL;
+	uint8_t *image_data                     = NULL;
+	size_t image_size                       = 0;
+	uint64_t timestamp                      = 0;
+	uint16_t file_mode                      = 0;
+	int result                              = 0;
+
+	image_data = fsxfs_test_data_generate_volume_image(
+	              &image_size,
+	              &error );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "image_data",
+	 image_data );
+
+	/* The file mode of file.txt = whiteout (0xe1a4)
+	 */
+	image_data[ 33280 + 2 ] = 0xe1;
+
+	result = fsxfs_test_open_file_io_handle(
+	          &file_io_handle,
+	          image_data,
+	          image_size,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_volume_initialize(
+	          &volume,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_volume_open_file_io_handle(
+	          volume,
+	          file_io_handle,
+	          LIBFSXFS_OPEN_READ,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_file_system_initialize(
+	          &file_system,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_volume_get_file_entry_by_inode(
+	          volume,
+	          65,
+	          &fsxfs_file_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_file_entry_initialize(
+	          &file_entry,
+	          file_system,
+	          _SYSTEM_STRING( "file.txt" ),
+	          8,
+	          fsxfs_file_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	fsxfs_file_entry = NULL;
+
+	/* A whiteout is presented as a regular file
+	 */
+	result = mount_file_entry_get_file_mode(
+	          file_entry,
+	          &file_mode,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FSXFS_TEST_ASSERT_EQUAL_UINT16(
+	 "file_mode",
+	 file_mode,
+	 0x81a4 );
+
+	result = libfsxfs_file_entry_free(
+	          &( file_entry->fsxfs_file_entry ),
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_file_entry_get_creation_time(
+	          file_entry,
+	          &timestamp,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = mount_file_entry_free(
+	          &file_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_file_system_free(
+	          &file_system,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_volume_free(
+	          &volume,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = fsxfs_test_close_file_io_handle(
+	          &file_io_handle,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	memory_free(
+	 image_data );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( file_entry != NULL )
+	{
+		mount_file_entry_free(
+		 &file_entry,
+		 NULL );
+	}
+	if( fsxfs_file_entry != NULL )
+	{
+		libfsxfs_file_entry_free(
+		 &fsxfs_file_entry,
+		 NULL );
+	}
+	if( file_system != NULL )
+	{
+		mount_file_system_free(
+		 &file_system,
+		 NULL );
+	}
+	if( volume != NULL )
+	{
+		libfsxfs_volume_free(
+		 &volume,
+		 NULL );
+	}
+	if( file_io_handle != NULL )
+	{
+		libbfio_handle_free(
+		 &file_io_handle,
+		 NULL );
+	}
+	if( image_data != NULL )
+	{
+		memory_free(
+		 image_data );
+	}
+	return( 0 );
+}
+
+#if defined( HAVE_FSXFS_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED )
+
+/* Tests the mount_file_entry_initialize function with a failing string copy
+ * Returns 1 if successful or 0 if not
+ */
+int fsxfs_test_tools_mount_file_entry_copy_failures(
+     void )
+{
+	libcerror_error_t *error         = NULL;
+	mount_file_system_t *file_system = NULL;
+	int result                       = 0;
+
+	mount_file_entry_t *file_entry   = NULL;
+
+	result = mount_file_system_initialize(
+	          &file_system,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	fsxfs_test_memcpy_attempts_before_fail = 0;
+
+	result = mount_file_entry_initialize(
+	          &file_entry,
+	          file_system,
+	          _SYSTEM_STRING( "name" ),
+	          4,
+	          NULL,
+	          &error );
+
+	if( fsxfs_test_memcpy_attempts_before_fail != -1 )
+	{
+		fsxfs_test_memcpy_attempts_before_fail = -1;
+
+		mount_file_entry_free(
+		 &file_entry,
+		 NULL );
+	}
+	else
+	{
+		FSXFS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		FSXFS_TEST_ASSERT_IS_NULL(
+		 "file_entry",
+		 file_entry );
+
+		libcerror_error_free(
+		 &error );
+	}
+	result = mount_file_system_free(
+	          &file_system,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( file_system != NULL )
+	{
+		mount_file_system_free(
+		 &file_system,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( HAVE_FSXFS_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED ) */
+
+#if defined( HAVE_FSXFS_TEST_MEMORY )
+
+/* Tests the mount_file_entry_get_sub_file_entry_by_index function with failing allocations
+ * Returns 1 if successful or 0 if not
+ */
+int fsxfs_test_tools_mount_file_entry_sub_entry_failures(
+     void )
+{
+	libbfio_handle_t *file_io_handle        = NULL;
+	libcerror_error_t *error                = NULL;
+	libfsxfs_file_entry_t *fsxfs_file_entry = NULL;
+	libfsxfs_volume_t *volume               = NULL;
+	mount_file_entry_t *file_entry          = NULL;
+	mount_file_system_t *file_system        = NULL;
+	uint8_t *image_data                     = NULL;
+	size_t image_size                       = 0;
+	int result                              = 0;
+
+	mount_file_entry_t *sub_file_entry      = NULL;
+	int test_number                         = 0;
+
+	image_data = fsxfs_test_data_generate_volume_image(
+	              &image_size,
+	              &error );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "image_data",
+	 image_data );
+
+	result = fsxfs_test_open_file_io_handle(
+	          &file_io_handle,
+	          image_data,
+	          image_size,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_volume_initialize(
+	          &volume,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_volume_open_file_io_handle(
+	          volume,
+	          file_io_handle,
+	          LIBFSXFS_OPEN_READ,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_file_system_initialize(
+	          &file_system,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_volume_get_root_directory(
+	          volume,
+	          &fsxfs_file_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_file_entry_initialize(
+	          &file_entry,
+	          file_system,
+	          NULL,
+	          0,
+	          fsxfs_file_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	fsxfs_file_entry = NULL;
+
+	for( test_number = 0;
+	     test_number < 64;
+	     test_number++ )
+	{
+		fsxfs_test_malloc_attempts_before_fail = test_number;
+
+		result = mount_file_entry_get_sub_file_entry_by_index(
+		          file_entry,
+		          1,
+		          &sub_file_entry,
+		          &error );
+
+		if( fsxfs_test_malloc_attempts_before_fail != -1 )
+		{
+			fsxfs_test_malloc_attempts_before_fail = -1;
+
+			FSXFS_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+
+			result = mount_file_entry_free(
+			          &sub_file_entry,
+			          &error );
+
+			FSXFS_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+
+			break;
+		}
+		FSXFS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		FSXFS_TEST_ASSERT_IS_NULL(
+		 "sub_file_entry",
+		 sub_file_entry );
+
+		libcerror_error_free(
+		 &error );
+	}
+	result = mount_file_entry_free(
+	          &file_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_file_system_free(
+	          &file_system,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_volume_free(
+	          &volume,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = fsxfs_test_close_file_io_handle(
+	          &file_io_handle,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	memory_free(
+	 image_data );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( sub_file_entry != NULL )
+	{
+		mount_file_entry_free(
+		 &sub_file_entry,
+		 NULL );
+	}
+	if( file_entry != NULL )
+	{
+		mount_file_entry_free(
+		 &file_entry,
+		 NULL );
+	}
+	if( fsxfs_file_entry != NULL )
+	{
+		libfsxfs_file_entry_free(
+		 &fsxfs_file_entry,
+		 NULL );
+	}
+	if( file_system != NULL )
+	{
+		mount_file_system_free(
+		 &file_system,
+		 NULL );
+	}
+	if( volume != NULL )
+	{
+		libfsxfs_volume_free(
+		 &volume,
+		 NULL );
+	}
+	if( file_io_handle != NULL )
+	{
+		libbfio_handle_free(
+		 &file_io_handle,
+		 NULL );
+	}
+	if( image_data != NULL )
+	{
+		memory_free(
+		 image_data );
+	}
+	return( 0 );
+}
+
+#endif /* defined( HAVE_FSXFS_TEST_MEMORY ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -1272,6 +1810,26 @@ int main(
 	FSXFS_TEST_RUN(
 	 "mount_file_entry_operations",
 	 fsxfs_test_tools_mount_file_entry_operations );
+
+	FSXFS_TEST_RUN(
+	 "mount_file_entry_whiteout",
+	 fsxfs_test_tools_mount_file_entry_whiteout );
+
+#if defined( HAVE_FSXFS_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED )
+
+	FSXFS_TEST_RUN(
+	 "mount_file_entry_copy_failures",
+	 fsxfs_test_tools_mount_file_entry_copy_failures );
+
+#endif /* defined( HAVE_FSXFS_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED ) */
+
+#if defined( HAVE_FSXFS_TEST_MEMORY )
+
+	FSXFS_TEST_RUN(
+	 "mount_file_entry_sub_entry_failures",
+	 fsxfs_test_tools_mount_file_entry_sub_entry_failures );
+
+#endif /* defined( HAVE_FSXFS_TEST_MEMORY ) */
 
 	return( EXIT_SUCCESS );
 

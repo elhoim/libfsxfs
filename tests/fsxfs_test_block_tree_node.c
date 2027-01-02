@@ -696,6 +696,144 @@ on_error:
 
 #endif /* defined( __GNUC__ ) && !defined( LIBFSXFS_DLL_IMPORT ) */
 
+#if defined( __GNUC__ ) && !defined( LIBFSXFS_DLL_IMPORT )
+
+/* Tests the libfsxfs_block_tree_node functions with indexes that are out of bounds
+ * Returns 1 if successful or 0 if not
+ */
+int fsxfs_test_block_tree_node_index_bounds(
+     void )
+{
+	libcerror_error_t *error                        = NULL;
+	libfsxfs_block_descriptor_t *block_descriptor   = NULL;
+	libfsxfs_block_tree_node_t *node                = NULL;
+	libfsxfs_block_tree_node_t *sub_node            = NULL;
+	off64_t block_offset                            = 0;
+	int result                                      = 0;
+
+	result = libfsxfs_block_tree_node_initialize(
+	          &node,
+	          0,
+	          1024,
+	          1,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* The sub node or leaf value index does not fit in an integer
+	 */
+	node->end_offset    = (off64_t) INT64_MAX;
+	node->sub_node_size = 1;
+	node->is_leaf_node  = 0;
+
+	result = libfsxfs_block_tree_node_get_sub_node_at_offset(
+	          node,
+	          (off64_t) INT_MAX + 1,
+	          &sub_node,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_block_tree_node_set_sub_node_at_offset(
+	          node,
+	          (off64_t) INT_MAX + 1,
+	          node,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	node->is_leaf_node = 1;
+
+	result = libfsxfs_block_tree_node_get_leaf_value_at_offset(
+	          node,
+	          (off64_t) INT_MAX + 1,
+	          &block_descriptor,
+	          &block_offset,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_block_tree_node_set_leaf_value_at_offset(
+	          node,
+	          (off64_t) INT_MAX + 1,
+	          NULL,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_block_tree_node_free(
+	          &node,
+	          NULL,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( node != NULL )
+	{
+		libfsxfs_block_tree_node_free(
+		 &node,
+		 NULL,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( __GNUC__ ) && !defined( LIBFSXFS_DLL_IMPORT ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -720,6 +858,10 @@ int main(
 	FSXFS_TEST_RUN(
 	 "libfsxfs_block_tree_node_get_and_set",
 	 fsxfs_test_block_tree_node_get_and_set );
+
+	FSXFS_TEST_RUN(
+	 "libfsxfs_block_tree_node_index_bounds",
+	 fsxfs_test_block_tree_node_index_bounds );
 
 #endif /* defined( __GNUC__ ) && !defined( LIBFSXFS_DLL_IMPORT ) */
 

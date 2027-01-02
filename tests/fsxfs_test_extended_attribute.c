@@ -28,6 +28,7 @@
 #include <stdlib.h>
 #endif
 
+#include "fsxfs_test_data.h"
 #include "fsxfs_test_functions.h"
 #include "fsxfs_test_libbfio.h"
 #include "fsxfs_test_libcdata.h"
@@ -35,6 +36,7 @@
 #include "fsxfs_test_libfsxfs.h"
 #include "fsxfs_test_macros.h"
 #include "fsxfs_test_memory.h"
+#include "fsxfs_test_rwlock.h"
 #include "fsxfs_test_unused.h"
 
 #include "../libfsxfs/libfsxfs_attribute_values.h"
@@ -43,6 +45,17 @@
 #include "../libfsxfs/libfsxfs_file_system.h"
 #include "../libfsxfs/libfsxfs_inode.h"
 #include "../libfsxfs/libfsxfs_io_handle.h"
+
+#if !defined( LIBFSXFS_HAVE_BFIO )
+
+LIBFSXFS_EXTERN \
+int libfsxfs_volume_open_file_io_handle(
+     libfsxfs_volume_t *volume,
+     libbfio_handle_t *file_io_handle,
+     int access_flags,
+     libfsxfs_error_t **error );
+
+#endif /* !defined( LIBFSXFS_HAVE_BFIO ) */
 
 #if defined( __GNUC__ ) && !defined( LIBFSXFS_DLL_IMPORT )
 
@@ -959,6 +972,775 @@ on_error:
 
 #endif /* defined( __GNUC__ ) && !defined( LIBFSXFS_DLL_IMPORT ) */
 
+#if defined( HAVE_FSXFS_TEST_RWLOCK )
+
+/* Calls an extended attribute function
+ * Returns 1 if successful or -1 on error
+ */
+int fsxfs_test_extended_attribute_call_function(
+     libfsxfs_extended_attribute_t *extended_attribute,
+     int function_index,
+     libcerror_error_t **error )
+{
+	uint16_t utf16_string[ 32 ];
+	uint8_t utf8_string[ 32 ];
+
+	off64_t value_offset  = 0;
+	size64_t value_size64 = 0;
+	size_t value_size     = 0;
+	int result            = -1;
+
+	switch( function_index )
+	{
+		case 0:
+			result = libfsxfs_extended_attribute_get_utf8_name_size(
+			          extended_attribute,
+			          &value_size,
+			          error );
+			break;
+
+		case 1:
+			result = libfsxfs_extended_attribute_get_utf8_name(
+			          extended_attribute,
+			          utf8_string,
+			          32,
+			          error );
+			break;
+
+		case 2:
+			result = libfsxfs_extended_attribute_get_utf16_name_size(
+			          extended_attribute,
+			          &value_size,
+			          error );
+			break;
+
+		case 3:
+			result = libfsxfs_extended_attribute_get_utf16_name(
+			          extended_attribute,
+			          utf16_string,
+			          32,
+			          error );
+			break;
+
+		case 4:
+			result = (int) libfsxfs_extended_attribute_read_buffer(
+			          extended_attribute,
+			          utf8_string,
+			          4,
+			          error );
+			break;
+
+		case 5:
+			result = (int) libfsxfs_extended_attribute_read_buffer_at_offset(
+			          extended_attribute,
+			          utf8_string,
+			          4,
+			          0,
+			          error );
+			break;
+
+		case 6:
+			result = (int) libfsxfs_extended_attribute_seek_offset(
+			          extended_attribute,
+			          1,
+			          SEEK_SET,
+			          error );
+			break;
+
+		case 7:
+			result = libfsxfs_extended_attribute_get_offset(
+			          extended_attribute,
+			          &value_offset,
+			          error );
+			break;
+
+		case 8:
+			result = libfsxfs_extended_attribute_get_size(
+			          extended_attribute,
+			          &value_size64,
+			          error );
+			break;
+
+		default:
+			break;
+	}
+	return( result );
+}
+
+/* Tests the libfsxfs_extended_attribute functions with failing read/write locks
+ * Returns 1 if successful or 0 if not
+ */
+int fsxfs_test_extended_attribute_lock_failures(
+     void )
+{
+	libbfio_handle_t *file_io_handle                  = NULL;
+	libcerror_error_t *error                          = NULL;
+	libfsxfs_extended_attribute_t *extended_attribute = NULL;
+	libfsxfs_file_entry_t *file_entry                 = NULL;
+	libfsxfs_volume_t *volume                         = NULL;
+	uint8_t *image_data                               = NULL;
+	int *attempts_before_fail                         = NULL;
+	size_t image_size                                 = 0;
+	int failure_type                                  = 0;
+	int function_index                                = 0;
+	int result                                        = 0;
+
+	image_data = fsxfs_test_data_generate_volume_image(
+	              &image_size,
+	              &error );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "image_data",
+	 image_data );
+
+	result = fsxfs_test_open_file_io_handle(
+	          &file_io_handle,
+	          image_data,
+	          image_size,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_volume_initialize(
+	          &volume,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_volume_open_file_io_handle(
+	          volume,
+	          file_io_handle,
+	          LIBFSXFS_OPEN_READ,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_volume_get_file_entry_by_utf8_path(
+	          volume,
+	          (const uint8_t *) "/file.txt",
+	          9,
+	          &file_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_file_entry_get_extended_attribute_by_index(
+	          file_entry,
+	          0,
+	          &extended_attribute,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	for( failure_type = 0;
+	     failure_type < 2;
+	     failure_type++ )
+	{
+		if( failure_type == 0 )
+		{
+			attempts_before_fail = &fsxfs_test_pthread_rwlock_lock_attempts_before_fail;
+		}
+		else
+		{
+			attempts_before_fail = &fsxfs_test_pthread_rwlock_unlock_attempts_before_fail;
+		}
+		for( function_index = 0;
+		     function_index < 9;
+		     function_index++ )
+		{
+			/* Call the function first so that the data stream is already created
+			 */
+			result = fsxfs_test_extended_attribute_call_function(
+			          extended_attribute,
+			          function_index,
+			          &error );
+
+			FSXFS_TEST_ASSERT_NOT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			*attempts_before_fail = 0;
+
+			result = fsxfs_test_extended_attribute_call_function(
+			          extended_attribute,
+			          function_index,
+			          &error );
+
+			*attempts_before_fail = -1;
+
+			FSXFS_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			FSXFS_TEST_ASSERT_IS_NOT_NULL(
+			 "error",
+			 error );
+
+			libcerror_error_free(
+			 &error );
+		}
+	}
+
+	result = libfsxfs_extended_attribute_free(
+	          &extended_attribute,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_file_entry_free(
+	          &file_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_volume_free(
+	          &volume,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = fsxfs_test_close_file_io_handle(
+	          &file_io_handle,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	memory_free(
+	 image_data );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( extended_attribute != NULL )
+	{
+		libfsxfs_extended_attribute_free(
+		 &extended_attribute,
+		 NULL );
+	}
+	if( file_entry != NULL )
+	{
+		libfsxfs_file_entry_free(
+		 &file_entry,
+		 NULL );
+	}
+	if( volume != NULL )
+	{
+		libfsxfs_volume_free(
+		 &volume,
+		 NULL );
+	}
+	if( file_io_handle != NULL )
+	{
+		libbfio_handle_free(
+		 &file_io_handle,
+		 NULL );
+	}
+	if( image_data != NULL )
+	{
+		memory_free(
+		 image_data );
+	}
+	return( 0 );
+}
+
+#endif /* defined( HAVE_FSXFS_TEST_RWLOCK ) */
+
+#if defined( __GNUC__ ) && !defined( LIBFSXFS_DLL_IMPORT )
+
+/* Tests the libfsxfs_extended_attribute functions with a value that cannot be read
+ * Returns 1 if successful or 0 if not
+ */
+int fsxfs_test_extended_attribute_data_stream_errors(
+     void )
+{
+	uint8_t buffer[ 16 ];
+
+	libbfio_handle_t *file_io_handle                                    = NULL;
+	libcerror_error_t *error                                            = NULL;
+	libfsxfs_attribute_values_t *attribute_values                       = NULL;
+	libfsxfs_extended_attribute_t *extended_attribute                   = NULL;
+	libfsxfs_file_entry_t *file_entry                                   = NULL;
+	libfsxfs_internal_extended_attribute_t *internal_extended_attribute = NULL;
+	libfsxfs_volume_t *volume                                           = NULL;
+	uint8_t *image_data                                                 = NULL;
+	uint8_t *value_data                                                 = NULL;
+	off64_t offset                                                      = 0;
+	size64_t size                                                       = 0;
+	size_t image_size                                                   = 0;
+	ssize_t read_count                                                  = 0;
+	int result                                                          = 0;
+
+#if defined( HAVE_FSXFS_TEST_RWLOCK )
+	off64_t extent_offset                                               = 0;
+	size64_t extent_size                                                = 0;
+	uint32_t extent_flags                                               = 0;
+	int *attempts_before_fail                                           = NULL;
+	int failure_type                                                    = 0;
+	int number_of_extents                                               = 0;
+#endif
+
+	image_data = fsxfs_test_data_generate_volume_image(
+	              &image_size,
+	              &error );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "image_data",
+	 image_data );
+
+	result = fsxfs_test_open_file_io_handle(
+	          &file_io_handle,
+	          image_data,
+	          image_size,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_volume_initialize(
+	          &volume,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_volume_open_file_io_handle(
+	          volume,
+	          file_io_handle,
+	          LIBFSXFS_OPEN_READ,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_volume_get_file_entry_by_utf8_path(
+	          volume,
+	          (const uint8_t *) "/file.txt",
+	          9,
+	          &file_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* The data stream is created by the first seek or get offset
+	 */
+	result = libfsxfs_file_entry_get_extended_attribute_by_index(
+	          file_entry,
+	          0,
+	          &extended_attribute,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	offset = libfsxfs_extended_attribute_seek_offset(
+	          extended_attribute,
+	          1,
+	          SEEK_SET,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT64(
+	 "offset",
+	 (int64_t) offset,
+	 (int64_t) 1 );
+
+	result = libfsxfs_extended_attribute_free(
+	          &extended_attribute,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_file_entry_get_extended_attribute_by_index(
+	          file_entry,
+	          0,
+	          &extended_attribute,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_extended_attribute_get_offset(
+	          extended_attribute,
+	          &offset,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT64(
+	 "offset",
+	 (int64_t) offset,
+	 (int64_t) 0 );
+
+	result = libfsxfs_extended_attribute_free(
+	          &extended_attribute,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* A value that is neither stored inline nor in extents cannot be read
+	 */
+
+	result = libfsxfs_file_entry_get_extended_attribute_by_index(
+	          file_entry,
+	          0,
+	          &extended_attribute,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	internal_extended_attribute = (libfsxfs_internal_extended_attribute_t *) extended_attribute;
+
+	value_data = internal_extended_attribute->attribute_values->value_data;
+
+	internal_extended_attribute->attribute_values->value_data = NULL;
+
+	read_count = libfsxfs_extended_attribute_read_buffer(
+	          extended_attribute,
+	          buffer,
+	          16,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_SSIZE(
+	 "read_count",
+	 read_count,
+	 (ssize_t) -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	read_count = libfsxfs_extended_attribute_read_buffer_at_offset(
+	          extended_attribute,
+	          buffer,
+	          16,
+	          0,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_SSIZE(
+	 "read_count",
+	 read_count,
+	 (ssize_t) -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	offset = libfsxfs_extended_attribute_seek_offset(
+	          extended_attribute,
+	          0,
+	          SEEK_SET,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT64(
+	 "offset",
+	 offset,
+	 (off64_t) -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_extended_attribute_get_offset(
+	          extended_attribute,
+	          &offset,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	internal_extended_attribute->attribute_values->value_data = value_data;
+
+	value_data = NULL;
+
+	/* Test the internal function with a missing value or a data stream that is already set
+	 */
+	result = libfsxfs_internal_extended_attribute_get_data_stream(
+	          NULL,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_internal_extended_attribute_get_data_stream(
+	          internal_extended_attribute,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_internal_extended_attribute_get_data_stream(
+	          internal_extended_attribute,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	attribute_values = internal_extended_attribute->attribute_values;
+
+	internal_extended_attribute->attribute_values = NULL;
+
+	result = libfsxfs_extended_attribute_get_size(
+	          extended_attribute,
+	          &size,
+	          &error );
+
+	internal_extended_attribute->attribute_values = attribute_values;
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+#if defined( HAVE_FSXFS_TEST_RWLOCK )
+
+	/* The number of extents and the extents of an inline value are not available,
+	 * the locks are grabbed and released nevertheless
+	 */
+	for( failure_type = 0;
+	     failure_type < 2;
+	     failure_type++ )
+	{
+		if( failure_type == 0 )
+		{
+			attempts_before_fail = &fsxfs_test_pthread_rwlock_lock_attempts_before_fail;
+		}
+		else
+		{
+			attempts_before_fail = &fsxfs_test_pthread_rwlock_unlock_attempts_before_fail;
+		}
+		*attempts_before_fail = 0;
+
+		result = libfsxfs_extended_attribute_get_number_of_extents(
+		          extended_attribute,
+		          &number_of_extents,
+		          &error );
+
+		FSXFS_TEST_ASSERT_EQUAL_INT(
+		 "attempts_before_fail",
+		 *attempts_before_fail,
+		 -1 );
+
+		FSXFS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		libcerror_error_free(
+		 &error );
+
+		*attempts_before_fail = 0;
+
+		result = libfsxfs_extended_attribute_get_extent_by_index(
+		          extended_attribute,
+		          0,
+		          &extent_offset,
+		          &extent_size,
+		          &extent_flags,
+		          &error );
+
+		FSXFS_TEST_ASSERT_EQUAL_INT(
+		 "attempts_before_fail",
+		 *attempts_before_fail,
+		 -1 );
+
+		FSXFS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		libcerror_error_free(
+		 &error );
+	}
+#endif /* defined( HAVE_FSXFS_TEST_RWLOCK ) */
+
+	result = libfsxfs_extended_attribute_free(
+	          &extended_attribute,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_file_entry_free(
+	          &file_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_volume_free(
+	          &volume,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = fsxfs_test_close_file_io_handle(
+	          &file_io_handle,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	memory_free(
+	 image_data );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( value_data != NULL )
+	{
+		internal_extended_attribute->attribute_values->value_data = value_data;
+	}
+	if( extended_attribute != NULL )
+	{
+		libfsxfs_extended_attribute_free(
+		 &extended_attribute,
+		 NULL );
+	}
+	if( file_entry != NULL )
+	{
+		libfsxfs_file_entry_free(
+		 &file_entry,
+		 NULL );
+	}
+	if( volume != NULL )
+	{
+		libfsxfs_volume_free(
+		 &volume,
+		 NULL );
+	}
+	if( file_io_handle != NULL )
+	{
+		libbfio_handle_free(
+		 &file_io_handle,
+		 NULL );
+	}
+	if( image_data != NULL )
+	{
+		memory_free(
+		 image_data );
+	}
+	return( 0 );
+}
+
+#endif /* defined( __GNUC__ ) && !defined( LIBFSXFS_DLL_IMPORT ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -982,9 +1764,25 @@ int main(
 
 #endif /* defined( __GNUC__ ) && !defined( LIBFSXFS_DLL_IMPORT ) */
 
-	return( EXIT_SUCCESS );
+#if defined( HAVE_FSXFS_TEST_RWLOCK )
+
+	FSXFS_TEST_RUN(
+	 "libfsxfs_extended_attribute_lock_failures",
+	 fsxfs_test_extended_attribute_lock_failures );
+
+#endif /* defined( HAVE_FSXFS_TEST_RWLOCK ) */
 
 #if defined( __GNUC__ ) && !defined( LIBFSXFS_DLL_IMPORT )
+
+	FSXFS_TEST_RUN(
+	 "libfsxfs_extended_attribute_data_stream_errors",
+	 fsxfs_test_extended_attribute_data_stream_errors );
+
+#endif /* defined( __GNUC__ ) && !defined( LIBFSXFS_DLL_IMPORT ) */
+
+	return( EXIT_SUCCESS );
+
+#if ( defined( __GNUC__ ) && !defined( LIBFSXFS_DLL_IMPORT ) ) || defined( HAVE_FSXFS_TEST_RWLOCK )
 
 on_error:
 	return( EXIT_FAILURE );

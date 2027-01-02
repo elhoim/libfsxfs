@@ -32,14 +32,28 @@
 #endif
 
 #include "fsxfs_test_data.h"
+#include "fsxfs_test_functions.h"
+#include "fsxfs_test_libbfio.h"
 #include "fsxfs_test_libcerror.h"
 #include "fsxfs_test_libfsxfs.h"
 #include "fsxfs_test_macros.h"
 #include "fsxfs_test_memory.h"
+#include "fsxfs_test_rwlock.h"
 #include "fsxfs_test_unused.h"
 
 #include "../fsxfstools/digest_hash.h"
 #include "../fsxfstools/info_handle.h"
+
+#if !defined( LIBFSXFS_HAVE_BFIO )
+
+LIBFSXFS_EXTERN \
+int libfsxfs_volume_open_file_io_handle(
+     libfsxfs_volume_t *volume,
+     libbfio_handle_t *file_io_handle,
+     int access_flags,
+     libfsxfs_error_t **error );
+
+#endif /* !defined( LIBFSXFS_HAVE_BFIO ) */
 
 /* Tests the digest_hash_copy_to_string function
  * Returns 1 if successful or 0 if not
@@ -1660,6 +1674,1272 @@ on_error:
 	return( 0 );
 }
 
+#if defined( HAVE_FSXFS_TEST_MEMORY )
+
+/* Calls an info handle function
+ * Returns 1 if successful or -1 on error
+ */
+int fsxfs_test_tools_info_handle_call_function(
+     info_handle_t *info_handle,
+     int function_index,
+     libcerror_error_t **error )
+{
+	int result = -1;
+
+	switch( function_index )
+	{
+		case 0:
+			result = info_handle_volume_fprint(
+			          info_handle,
+			          error );
+			break;
+
+		case 1:
+			result = info_handle_file_system_hierarchy_fprint(
+			          info_handle,
+			          error );
+			break;
+
+		case 2:
+			result = info_handle_file_entries_fprint(
+			          info_handle,
+			          error );
+			break;
+
+		case 3:
+			result = info_handle_file_entry_fprint_by_identifier(
+			          info_handle,
+			          65,
+			          error );
+			break;
+
+		case 4:
+			result = info_handle_file_entry_fprint_by_identifier(
+			          info_handle,
+			          68,
+			          error );
+			break;
+
+		case 5:
+			result = info_handle_file_entry_fprint_by_path(
+			          info_handle,
+			          _SYSTEM_STRING( "/file.txt" ),
+			          error );
+			break;
+
+		case 6:
+			result = info_handle_file_entry_fprint_by_path(
+			          info_handle,
+			          _SYSTEM_STRING( "/symlink" ),
+			          error );
+			break;
+
+		default:
+			break;
+	}
+	return( result );
+}
+
+/* Calls an info handle function on a file entry
+ * Returns 1 if successful or -1 on error
+ */
+int fsxfs_test_tools_info_handle_call_file_entry_function(
+     info_handle_t *info_handle,
+     libfsxfs_file_entry_t *file_entry,
+     int function_index,
+     libcerror_error_t **error )
+{
+	char md5_string[ 33 ];
+
+	int result = -1;
+
+	switch( function_index )
+	{
+		case 0:
+			result = info_handle_file_entry_value_with_name_fprint(
+			          info_handle,
+			          file_entry,
+			          _SYSTEM_STRING( "/" ),
+			          1,
+			          _SYSTEM_STRING( "symlink" ),
+			          7,
+			          error );
+			break;
+
+		case 1:
+			result = info_handle_file_entry_value_with_name_fprint(
+			          info_handle,
+			          file_entry,
+			          _SYSTEM_STRING( "/" ),
+			          1,
+			          _SYSTEM_STRING( "file.txt" ),
+			          8,
+			          error );
+			break;
+
+		case 2:
+			result = info_handle_file_entry_calculate_md5(
+			          info_handle,
+			          file_entry,
+			          md5_string,
+			          33,
+			          error );
+			break;
+
+		case 3:
+			result = info_handle_file_system_hierarchy_fprint_file_entry(
+			          info_handle,
+			          file_entry,
+			          _SYSTEM_STRING( "/" ),
+			          2,
+			          error );
+			break;
+
+		case 4:
+			result = info_handle_file_system_hierarchy_fprint_file_entry(
+			          info_handle,
+			          file_entry,
+			          _SYSTEM_STRING( "/subdir/" ),
+			          9,
+			          error );
+			break;
+
+		case 5:
+			result = info_handle_posix_time_in_nanoseconds_value_fprint(
+			          info_handle,
+			          "time",
+			          1700000000000000000,
+			          error );
+			break;
+
+		case 6:
+			info_handle->bodyfile_stream = info_handle->notify_stream;
+			info_handle->calculate_md5   = 0;
+
+			result = info_handle_file_entry_value_with_name_fprint(
+			          info_handle,
+			          file_entry,
+			          _SYSTEM_STRING( "/" ),
+			          1,
+			          _SYSTEM_STRING( "file.txt" ),
+			          8,
+			          error );
+
+			info_handle->bodyfile_stream = NULL;
+			info_handle->calculate_md5   = 1;
+			break;
+
+		default:
+			break;
+	}
+	return( result );
+}
+
+/* Tests the info handle functions with failing memory functions and read/write locks
+ * Returns 1 if successful or 0 if not
+ */
+int fsxfs_test_tools_info_handle_function_failures(
+     void )
+{
+	const char *file_entry_paths[ 7 ] = {
+		"/symlink", "/file.txt", "/file.txt", "/file.txt", "/subdir", "/file.txt", "/file.txt" };
+
+	FILE *notify_stream               = NULL;
+	info_handle_t *info_handle        = NULL;
+	libbfio_handle_t *file_io_handle  = NULL;
+	libcerror_error_t *error          = NULL;
+	libfsxfs_file_entry_t *file_entry = NULL;
+	uint8_t *image_data               = NULL;
+	int *attempts_before_fail         = NULL;
+	size_t image_size                 = 0;
+	int failure_type                  = 0;
+	int number_of_failure_tests       = 0;
+	int function_index                = 0;
+	int result                        = 0;
+	int test_number                   = 0;
+
+	image_data = fsxfs_test_data_generate_volume_image(
+	              &image_size,
+	              &error );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "image_data",
+	 image_data );
+
+	/* The file mode of nested.txt = named pipe (0x11a4)
+	 */
+	image_data[ 34304 + 2 ] = 0x11;
+
+	notify_stream = file_stream_open(
+	                 "tmp_fsxfs_test_tools_info_handle_failures.log",
+	                 FILE_STREAM_OPEN_WRITE );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "notify_stream",
+	 notify_stream );
+
+	/* The stream buffer is allocated on the first write, which must not be
+	 * done while the memory functions are made to fail
+	 */
+	fprintf(
+	 notify_stream,
+	 "\n" );
+
+	result = fsxfs_test_open_file_io_handle(
+	          &file_io_handle,
+	          image_data,
+	          image_size,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = info_handle_initialize(
+	          &info_handle,
+	          1,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	info_handle->notify_stream = notify_stream;
+
+	result = libfsxfs_volume_initialize(
+	          &( info_handle->input_volume ),
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_volume_open_file_io_handle(
+	          info_handle->input_volume,
+	          file_io_handle,
+	          LIBFSXFS_OPEN_READ,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	for( function_index = 0;
+	     function_index < 7;
+	     function_index++ )
+	{
+		for( failure_type = 0;
+		     failure_type < FSXFS_TEST_NUMBER_OF_MEMORY_FUNCTIONS;
+		     failure_type++ )
+		{
+			attempts_before_fail = fsxfs_test_memory_get_attempts_before_fail(
+			                        failure_type );
+
+			number_of_failure_tests = 128;
+
+			/* The hash library can tolerate some of its own allocation failures
+			 * and relies on memcpy and memset, therefore only the first
+			 * allocation failure is tested for the MD5 calculation
+			 */
+			if( function_index == 2 )
+			{
+				if( failure_type != 0 )
+				{
+					continue;
+				}
+				number_of_failure_tests = 1;
+			}
+			/* Only the allocations of the path and name are tested for the
+			 * bodyfile, printing the line can tolerate failing allocations
+			 */
+			if( function_index == 6 )
+			{
+				if( failure_type != 0 )
+				{
+					continue;
+				}
+				number_of_failure_tests = 2;
+			}
+			for( test_number = 0;
+			     test_number < number_of_failure_tests;
+			     test_number++ )
+			{
+				result = libfsxfs_volume_get_file_entry_by_utf8_path(
+				          info_handle->input_volume,
+				          (const uint8_t *) file_entry_paths[ function_index ],
+				          narrow_string_length(
+				           file_entry_paths[ function_index ] ),
+				          &file_entry,
+				          &error );
+
+				FSXFS_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 1 );
+
+				*attempts_before_fail = test_number;
+
+				result = fsxfs_test_tools_info_handle_call_file_entry_function(
+				          info_handle,
+				          file_entry,
+				          function_index,
+				          &error );
+
+				if( *attempts_before_fail != -1 )
+				{
+					*attempts_before_fail = -1;
+
+					FSXFS_TEST_ASSERT_EQUAL_INT(
+					 "result",
+					 result,
+					 1 );
+
+					test_number = number_of_failure_tests;
+				}
+				else
+				{
+					FSXFS_TEST_ASSERT_EQUAL_INT(
+					 "result",
+					 result,
+					 -1 );
+
+					FSXFS_TEST_ASSERT_IS_NOT_NULL(
+					 "error",
+					 error );
+
+					libcerror_error_free(
+					 &error );
+				}
+				result = libfsxfs_file_entry_free(
+				          &file_entry,
+				          &error );
+
+				FSXFS_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 1 );
+			}
+		}
+	}
+#if defined( HAVE_FSXFS_TEST_RWLOCK )
+
+	for( function_index = 0;
+	     function_index < 7;
+	     function_index++ )
+	{
+		for( failure_type = 0;
+		     failure_type < 3;
+		     failure_type++ )
+		{
+			if( failure_type == 0 )
+			{
+				attempts_before_fail = &fsxfs_test_pthread_rwlock_lock_attempts_before_fail;
+			}
+			else if( failure_type == 1 )
+			{
+				attempts_before_fail = &fsxfs_test_pthread_rwlock_unlock_attempts_before_fail;
+			}
+			else
+			{
+				attempts_before_fail = &fsxfs_test_pthread_rwlock_destroy_attempts_before_fail;
+			}
+			for( test_number = 0;
+			     test_number < 1024;
+			     test_number++ )
+			{
+				*attempts_before_fail = test_number;
+
+				result = fsxfs_test_tools_info_handle_call_function(
+				          info_handle,
+				          function_index,
+				          &error );
+
+				if( *attempts_before_fail != -1 )
+				{
+					*attempts_before_fail = -1;
+
+					FSXFS_TEST_ASSERT_EQUAL_INT(
+					 "result",
+					 result,
+					 1 );
+
+					test_number = 1024;
+				}
+				else
+				{
+					FSXFS_TEST_ASSERT_EQUAL_INT(
+					 "result",
+					 result,
+					 -1 );
+
+					FSXFS_TEST_ASSERT_IS_NOT_NULL(
+					 "error",
+					 error );
+
+					libcerror_error_free(
+					 &error );
+				}
+			}
+		}
+	}
+	/* The MD5 of a directory cannot be calculated, since it has no data stream
+	 */
+	result = libfsxfs_volume_get_file_entry_by_utf8_path(
+	          info_handle->input_volume,
+	          (const uint8_t *) "/subdir",
+	          7,
+	          &file_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = fsxfs_test_tools_info_handle_call_file_entry_function(
+	          info_handle,
+	          file_entry,
+	          2,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_file_entry_free(
+	          &file_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* The destruction of the lock of the volume fails
+	 */
+	fsxfs_test_pthread_rwlock_destroy_attempts_before_fail = 0;
+
+	result = info_handle_free(
+	          &info_handle,
+	          &error );
+
+	fsxfs_test_pthread_rwlock_destroy_attempts_before_fail = -1;
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NULL(
+	 "info_handle",
+	 info_handle );
+
+	libcerror_error_free(
+	 &error );
+
+	result = info_handle_initialize(
+	          &info_handle,
+	          1,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+#endif /* defined( HAVE_FSXFS_TEST_RWLOCK ) */
+
+	result = info_handle_free(
+	          &info_handle,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = fsxfs_test_close_file_io_handle(
+	          &file_io_handle,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	file_stream_close(
+	 notify_stream );
+
+	remove(
+	 "tmp_fsxfs_test_tools_info_handle_failures.log" );
+
+	memory_free(
+	 image_data );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( file_entry != NULL )
+	{
+		libfsxfs_file_entry_free(
+		 &file_entry,
+		 NULL );
+	}
+	if( info_handle != NULL )
+	{
+		info_handle_free(
+		 &info_handle,
+		 NULL );
+	}
+	if( file_io_handle != NULL )
+	{
+		libbfio_handle_free(
+		 &file_io_handle,
+		 NULL );
+	}
+	if( notify_stream != NULL )
+	{
+		file_stream_close(
+		 notify_stream );
+	}
+	if( image_data != NULL )
+	{
+		memory_free(
+		 image_data );
+	}
+	remove(
+	 "tmp_fsxfs_test_tools_info_handle_failures.log" );
+
+	return( 0 );
+}
+
+#endif /* defined( HAVE_FSXFS_TEST_MEMORY ) */
+
+/* Tests the file mode string in the bodyfile, a failing read of the file data
+ * and closing a volume that is not open
+ * Returns 1 if successful or 0 if not
+ */
+int fsxfs_test_tools_info_handle_file_types(
+     void )
+{
+	char line[ 256 ];
+
+	/* The upper byte of the file mode and the expected mode string
+	 */
+	uint8_t file_modes[ 3 ]              = { 0x11, 0xc1, 0x01 };
+	const char *mode_strings[ 3 ]        = { "|prw-r--r--|", "|srw-r--r--|", "|-rw-r--r--|" };
+
+	FILE *output_stream                  = NULL;
+	info_handle_t *info_handle           = NULL;
+	libbfio_handle_t *file_io_handle     = NULL;
+	libcerror_error_t *error             = NULL;
+	uint8_t *image_data                  = NULL;
+	char *line_result                    = NULL;
+	size_t image_size                    = 0;
+	int result                           = 0;
+	int test_number                      = 0;
+
+	image_data = fsxfs_test_data_generate_volume_image(
+	              &image_size,
+	              &error );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "image_data",
+	 image_data );
+
+	for( test_number = 0;
+	     test_number < 3;
+	     test_number++ )
+	{
+		/* The file mode of file.txt
+		 */
+		image_data[ 33280 + 2 ] = file_modes[ test_number ];
+
+		result = fsxfs_test_open_file_io_handle(
+		          &file_io_handle,
+		          image_data,
+		          image_size,
+		          &error );
+
+		FSXFS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = info_handle_initialize(
+		          &info_handle,
+		          0,
+		          &error );
+
+		FSXFS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libfsxfs_volume_initialize(
+		          &( info_handle->input_volume ),
+		          &error );
+
+		FSXFS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libfsxfs_volume_open_file_io_handle(
+		          info_handle->input_volume,
+		          file_io_handle,
+		          LIBFSXFS_OPEN_READ,
+		          &error );
+
+		FSXFS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		output_stream = file_stream_open(
+		                 "tmp_fsxfs_test_tools_info_handle_types.log",
+		                 FILE_STREAM_OPEN_WRITE );
+
+		FSXFS_TEST_ASSERT_IS_NOT_NULL(
+		 "output_stream",
+		 output_stream );
+
+		info_handle->notify_stream   = output_stream;
+		info_handle->bodyfile_stream = output_stream;
+
+		result = info_handle_file_entry_fprint_by_identifier(
+		          info_handle,
+		          65,
+		          &error );
+
+		FSXFS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		info_handle->bodyfile_stream = NULL;
+
+		file_stream_close(
+		 output_stream );
+
+		output_stream = file_stream_open(
+		                 "tmp_fsxfs_test_tools_info_handle_types.log",
+		                 FILE_STREAM_OPEN_READ );
+
+		FSXFS_TEST_ASSERT_IS_NOT_NULL(
+		 "output_stream",
+		 output_stream );
+
+		/* The bodyfile line is preceded by the header of the file entry
+		 */
+		do
+		{
+			line_result = file_stream_get_string(
+			               output_stream,
+			               line,
+			               256 );
+		}
+		while( ( line_result != NULL )
+		    && ( strchr(
+		          line,
+		          '|' ) == NULL ) );
+
+		FSXFS_TEST_ASSERT_IS_NOT_NULL(
+		 "line_result",
+		 line_result );
+
+		FSXFS_TEST_ASSERT_IS_NOT_NULL(
+		 "mode_string",
+		 strstr(
+		  line,
+		  mode_strings[ test_number ] ) );
+
+		file_stream_close(
+		 output_stream );
+
+		output_stream = NULL;
+
+		result = info_handle_free(
+		          &info_handle,
+		          &error );
+
+		FSXFS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = fsxfs_test_close_file_io_handle(
+		          &file_io_handle,
+		          &error );
+
+		FSXFS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 0 );
+	}
+	/* The data of file.txt is stored in block 100, which is outside of the image
+	 */
+	image_data[ 33280 + 2 ]   = 0x81;
+	image_data[ 33280 + 188 ] = 0x0c;
+	image_data[ 33280 + 189 ] = 0x80;
+
+	result = fsxfs_test_open_file_io_handle(
+	          &file_io_handle,
+	          image_data,
+	          image_size,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = info_handle_initialize(
+	          &info_handle,
+	          1,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_volume_initialize(
+	          &( info_handle->input_volume ),
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_volume_open_file_io_handle(
+	          info_handle->input_volume,
+	          file_io_handle,
+	          LIBFSXFS_OPEN_READ,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	output_stream = file_stream_open(
+	                 "tmp_fsxfs_test_tools_info_handle_types.log",
+	                 FILE_STREAM_OPEN_WRITE );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "output_stream",
+	 output_stream );
+
+	info_handle->notify_stream   = output_stream;
+	info_handle->bodyfile_stream = output_stream;
+
+	result = info_handle_file_entry_fprint_by_identifier(
+	          info_handle,
+	          65,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	info_handle->bodyfile_stream = NULL;
+
+	result = info_handle_free(
+	          &info_handle,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	file_stream_close(
+	 output_stream );
+
+	output_stream = NULL;
+
+	result = fsxfs_test_close_file_io_handle(
+	          &file_io_handle,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	/* Closing a volume that was not opened fails
+	 */
+	result = info_handle_initialize(
+	          &info_handle,
+	          0,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_volume_initialize(
+	          &( info_handle->input_volume ),
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = info_handle_close_input(
+	          info_handle,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = info_handle_free(
+	          &info_handle,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	remove(
+	 "tmp_fsxfs_test_tools_info_handle_types.log" );
+
+	memory_free(
+	 image_data );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( info_handle != NULL )
+	{
+		info_handle->bodyfile_stream = NULL;
+
+		info_handle_free(
+		 &info_handle,
+		 NULL );
+	}
+	if( output_stream != NULL )
+	{
+		file_stream_close(
+		 output_stream );
+	}
+	if( file_io_handle != NULL )
+	{
+		libbfio_handle_free(
+		 &file_io_handle,
+		 NULL );
+	}
+	if( image_data != NULL )
+	{
+		memory_free(
+		 image_data );
+	}
+	remove(
+	 "tmp_fsxfs_test_tools_info_handle_types.log" );
+
+	return( 0 );
+}
+
+/* Tests the info_handle_open_input function with an invalid volume offset
+ * Returns 1 if successful or 0 if not
+ */
+int fsxfs_test_tools_info_handle_volume_offset(
+     void )
+{
+	libcerror_error_t *error = NULL;
+	info_handle_t *handle = NULL;
+	int result               = 0;
+
+	result = info_handle_initialize(
+	          &handle,
+	          0,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* A negative volume offset cannot be set on the file range
+	 */
+	handle->volume_offset = -1;
+
+	result = info_handle_open_input(
+	          handle,
+	          _SYSTEM_STRING( "tmp_fsxfs_test_missing.xfs" ),
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = info_handle_free(
+	          &handle,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( handle != NULL )
+	{
+		info_handle_free(
+		 &handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#if defined( HAVE_FSXFS_TEST_MEMORY )
+
+/* Tests the info_handle_open_input function with a file that does not exist
+ * Returns 1 if successful or 0 if not
+ */
+int fsxfs_test_tools_info_handle_open_missing_file(
+     void )
+{
+	libcerror_error_t *error = NULL;
+	info_handle_t *handle    = NULL;
+	int result               = 0;
+	int test_number          = 0;
+
+	/* Let the allocations done while opening a file that does not exist fail
+	 */
+	for( test_number = 0;
+	     test_number < 32;
+	     test_number++ )
+	{
+		result = info_handle_initialize(
+		          &handle,
+		          0,
+		          &error );
+
+		FSXFS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		fsxfs_test_malloc_attempts_before_fail = test_number;
+
+		result = info_handle_open_input(
+		          handle,
+		          _SYSTEM_STRING( "tmp_fsxfs_test_missing.xfs" ),
+		          &error );
+
+		fsxfs_test_malloc_attempts_before_fail = -1;
+
+		FSXFS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		libcerror_error_free(
+		 &error );
+
+		result = info_handle_free(
+		          &handle,
+		          &error );
+
+		FSXFS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+
+#if defined( OPTIMIZATION_DISABLED )
+
+	for( test_number = 0;
+	     test_number < 4;
+	     test_number++ )
+	{
+		fsxfs_test_memset_attempts_before_fail = test_number;
+
+		result = info_handle_initialize(
+		          &handle,
+		          0,
+		          &error );
+
+		if( fsxfs_test_memset_attempts_before_fail != -1 )
+		{
+			fsxfs_test_memset_attempts_before_fail = -1;
+
+			info_handle_free(
+			 &handle,
+			 NULL );
+		}
+		else
+		{
+			FSXFS_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			FSXFS_TEST_ASSERT_IS_NULL(
+			 "handle",
+			 handle );
+
+			libcerror_error_free(
+			 &error );
+		}
+	}
+#endif /* defined( OPTIMIZATION_DISABLED ) */
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( handle != NULL )
+	{
+		info_handle_free(
+		 &handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( HAVE_FSXFS_TEST_MEMORY ) */
+
+#if defined( HAVE_FSXFS_TEST_MEMORY )
+
+/* Tests the info_handle_file_entry_fprint_by_path function with failing allocations
+ * Returns 1 if successful or 0 if not
+ */
+int fsxfs_test_tools_info_handle_path_failures(
+     void )
+{
+	FILE *output_stream              = NULL;
+	info_handle_t *info_handle       = NULL;
+	libbfio_handle_t *file_io_handle = NULL;
+	libcerror_error_t *error         = NULL;
+	uint8_t *image_data              = NULL;
+	size_t image_size                = 0;
+	int result                       = 0;
+
+	int test_number                  = 0;
+
+	image_data = fsxfs_test_data_generate_volume_image(
+	              &image_size,
+	              &error );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "image_data",
+	 image_data );
+
+	result = fsxfs_test_open_file_io_handle(
+	          &file_io_handle,
+	          image_data,
+	          image_size,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = info_handle_initialize(
+	          &info_handle,
+	          0,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_volume_initialize(
+	          &( info_handle->input_volume ),
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_volume_open_file_io_handle(
+	          info_handle->input_volume,
+	          file_io_handle,
+	          LIBFSXFS_OPEN_READ,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	output_stream = file_stream_open(
+	                 "tmp_fsxfs_test_tools_info_handle_path.log",
+	                 FILE_STREAM_OPEN_WRITE );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "output_stream",
+	 output_stream );
+
+	info_handle->notify_stream = output_stream;
+
+	/* The stream buffer is allocated on the first write
+	 */
+	fprintf(
+	 output_stream,
+	 "\n" );
+
+	for( test_number = 0;
+	     test_number < 64;
+	     test_number++ )
+	{
+		fsxfs_test_malloc_attempts_before_fail = test_number;
+
+		result = info_handle_file_entry_fprint_by_path(
+		          info_handle,
+		          _SYSTEM_STRING( "/subdir" ),
+		          &error );
+
+		if( fsxfs_test_malloc_attempts_before_fail != -1 )
+		{
+			fsxfs_test_malloc_attempts_before_fail = -1;
+
+			FSXFS_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+
+			break;
+		}
+		FSXFS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		libcerror_error_free(
+		 &error );
+	}
+	result = info_handle_free(
+	          &info_handle,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	file_stream_close(
+	 output_stream );
+
+	output_stream = NULL;
+
+	remove(
+	 "tmp_fsxfs_test_tools_info_handle_path.log" );
+
+	result = fsxfs_test_close_file_io_handle(
+	          &file_io_handle,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	memory_free(
+	 image_data );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( info_handle != NULL )
+	{
+		info_handle_free(
+		 &info_handle,
+		 NULL );
+	}
+	if( output_stream != NULL )
+	{
+		file_stream_close(
+		 output_stream );
+	}
+	if( file_io_handle != NULL )
+	{
+		libbfio_handle_free(
+		 &file_io_handle,
+		 NULL );
+	}
+	if( image_data != NULL )
+	{
+		memory_free(
+		 image_data );
+	}
+	remove(
+	 "tmp_fsxfs_test_tools_info_handle_path.log" );
+
+	return( 0 );
+}
+
+#endif /* defined( HAVE_FSXFS_TEST_MEMORY ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -1698,6 +2978,38 @@ int main(
 	FSXFS_TEST_RUN(
 	 "info_handle_volume_and_entries",
 	 fsxfs_test_tools_info_handle_volume_and_entries );
+
+	FSXFS_TEST_RUN(
+	 "info_handle_file_types",
+	 fsxfs_test_tools_info_handle_file_types );
+
+#if defined( HAVE_FSXFS_TEST_MEMORY )
+
+	FSXFS_TEST_RUN(
+	 "info_handle_function_failures",
+	 fsxfs_test_tools_info_handle_function_failures );
+
+#endif /* defined( HAVE_FSXFS_TEST_MEMORY ) */
+
+	FSXFS_TEST_RUN(
+	 "info_handle_volume_offset",
+	 fsxfs_test_tools_info_handle_volume_offset );
+
+#if defined( HAVE_FSXFS_TEST_MEMORY )
+
+	FSXFS_TEST_RUN(
+	 "info_handle_open_missing_file",
+	 fsxfs_test_tools_info_handle_open_missing_file );
+
+#endif /* defined( HAVE_FSXFS_TEST_MEMORY ) */
+
+#if defined( HAVE_FSXFS_TEST_MEMORY )
+
+	FSXFS_TEST_RUN(
+	 "info_handle_path_failures",
+	 fsxfs_test_tools_info_handle_path_failures );
+
+#endif /* defined( HAVE_FSXFS_TEST_MEMORY ) */
 
 	return( EXIT_SUCCESS );
 

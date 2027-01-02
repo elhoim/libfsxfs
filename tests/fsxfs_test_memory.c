@@ -203,5 +203,27 @@ void *realloc(
 	return( ptr );
 }
 
+/* Retrieves the number of attempts before a memory function fails
+ * The function index is less than FSXFS_TEST_NUMBER_OF_MEMORY_FUNCTIONS
+ * Returns a pointer to the number of attempts
+ */
+int *fsxfs_test_memory_get_attempts_before_fail(
+      int function_index )
+{
+	if( function_index == 0 )
+	{
+		return( &fsxfs_test_malloc_attempts_before_fail );
+	}
+	else if( function_index == 1 )
+	{
+		return( &fsxfs_test_realloc_attempts_before_fail );
+	}
+	else if( function_index == 2 )
+	{
+		return( &fsxfs_test_memcpy_attempts_before_fail );
+	}
+	return( &fsxfs_test_memset_attempts_before_fail );
+}
+
 #endif /* defined( HAVE_FSXFS_TEST_MEMORY ) */
 

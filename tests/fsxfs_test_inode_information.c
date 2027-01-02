@@ -21,6 +21,7 @@
 
 #include <common.h>
 #include <file_stream.h>
+#include <memory.h>
 #include <types.h>
 
 #if defined( HAVE_STDLIB_H ) || defined( WINAPI )
@@ -837,6 +838,117 @@ on_error:
 
 #endif /* defined( __GNUC__ ) && !defined( LIBFSXFS_DLL_IMPORT ) */
 
+#if defined( __GNUC__ ) && !defined( LIBFSXFS_DLL_IMPORT )
+
+/* Tests the libfsxfs_inode_information_read_data function with an unsupported format version
+ * Returns 1 if successful or 0 if not
+ */
+int fsxfs_test_inode_information_unsupported_version(
+     void )
+{
+	uint8_t data[ 512 ];
+
+	libcerror_error_t *error                        = NULL;
+	libfsxfs_inode_information_t *inode_information = NULL;
+	libfsxfs_io_handle_t *io_handle                 = NULL;
+	int result                                      = 0;
+
+	result = libfsxfs_io_handle_initialize(
+	          &io_handle,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_inode_information_initialize(
+	          &inode_information,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	io_handle->format_version = 4;
+
+	memory_set(
+	 data,
+	 0,
+	 512 );
+
+	/* Signature and format version 2
+	 */
+	memory_copy(
+	 data,
+	 "XAGI",
+	 4 );
+
+	data[ 7 ] = 2;
+
+	result = libfsxfs_inode_information_read_data(
+	          inode_information,
+	          io_handle,
+	          data,
+	          512,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_inode_information_free(
+	          &inode_information,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_io_handle_free(
+	          &io_handle,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( inode_information != NULL )
+	{
+		libfsxfs_inode_information_free(
+		 &inode_information,
+		 NULL );
+	}
+	if( io_handle != NULL )
+	{
+		libfsxfs_io_handle_free(
+		 &io_handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( __GNUC__ ) && !defined( LIBFSXFS_DLL_IMPORT ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -869,6 +981,10 @@ int main(
 	FSXFS_TEST_RUN(
 	 "libfsxfs_inode_information_read_file_io_handle",
 	 fsxfs_test_inode_information_read_file_io_handle );
+
+	FSXFS_TEST_RUN(
+	 "libfsxfs_inode_information_unsupported_version",
+	 fsxfs_test_inode_information_unsupported_version );
 
 #endif /* defined( __GNUC__ ) && !defined( LIBFSXFS_DLL_IMPORT ) */
 

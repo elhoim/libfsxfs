@@ -22,12 +22,15 @@
 #include <common.h>
 #include <file_stream.h>
 #include <memory.h>
+#include <narrow_string.h>
 #include <types.h>
 
 #if defined( HAVE_STDLIB_H ) || defined( WINAPI )
 #include <stdlib.h>
 #endif
 
+#include "../libfsxfs/libfsxfs_definitions.h"
+#include "fsxfs_test_libcdata.h"
 #include "fsxfs_test_data.h"
 #include "fsxfs_test_functions.h"
 #include "fsxfs_test_libbfio.h"
@@ -35,6 +38,7 @@
 #include "fsxfs_test_libfsxfs.h"
 #include "fsxfs_test_macros.h"
 #include "fsxfs_test_memory.h"
+#include "fsxfs_test_rwlock.h"
 #include "fsxfs_test_unused.h"
 
 #include "../libfsxfs/libfsxfs_file_entry.h"
@@ -2003,6 +2007,1646 @@ on_error:
 	return( 0 );
 }
 
+#if defined( HAVE_FSXFS_TEST_MEMORY )
+
+#define FSXFS_TEST_FILE_ENTRY_NUMBER_OF_FUNCTIONS	34
+
+/* The paths of the file entries used to test the functions
+ */
+const char *fsxfs_test_file_entry_function_paths[ FSXFS_TEST_FILE_ENTRY_NUMBER_OF_FUNCTIONS ] = {
+	"/file.txt",
+	"/file.txt",
+	"/file.txt",
+	"/file.txt",
+	"/file.txt",
+	"/file.txt",
+	"/file.txt",
+	"/file.txt",
+	"/file.txt",
+	"/chardev",
+	"/chardev",
+	"/file.txt",
+	"/file.txt",
+	"/symlink",
+	"/symlink",
+	"/file.txt",
+	"/file.txt",
+	"/symlink",
+	"/symlink",
+	"/file.txt",
+	"/file.txt",
+	"/file.txt",
+	"/file.txt",
+	"/file.txt",
+	"/file.txt",
+	"/",
+	"/",
+	"/file.txt",
+	"/file.txt",
+	"/file.txt",
+	"/file.txt",
+	"/file.txt",
+	"/file.txt",
+	"/file.txt" };
+
+/* Calls a file entry function and frees the object it returns
+ * Returns 1 if successful, 0 if not available or -1 on error
+ */
+int fsxfs_test_file_entry_call_function(
+     libfsxfs_file_entry_t *file_entry,
+     int function_index,
+     libcerror_error_t **error )
+{
+	uint16_t utf16_string[ 32 ];
+	uint8_t utf8_string[ 32 ];
+
+	uint16_t utf16_name[ 10 ]                         = { 'u', 's', 'e', 'r', '.', 't', 'e', 's', 't', 0 };
+	const uint8_t *utf8_name                          = (const uint8_t *) "user.test";
+	libfsxfs_extended_attribute_t *extended_attribute = NULL;
+	libfsxfs_file_entry_t *sub_file_entry             = NULL;
+	off64_t value_offset                              = 0;
+	size64_t value_size64                             = 0;
+	size_t value_size                                 = 0;
+	uint64_t value_64bit                              = 0;
+	int64_t value_time                                = 0;
+	uint32_t value_32bit                              = 0;
+	uint16_t value_16bit                              = 0;
+	int result                                        = -1;
+	int value_int                                     = 0;
+
+	switch( function_index )
+	{
+		case 0:
+			result = libfsxfs_file_entry_get_inode_number(
+			          file_entry,
+			          &value_64bit,
+			          error );
+			break;
+
+		case 1:
+			result = libfsxfs_file_entry_get_creation_time(
+			          file_entry,
+			          &value_time,
+			          error );
+			break;
+
+		case 2:
+			result = libfsxfs_file_entry_get_modification_time(
+			          file_entry,
+			          &value_time,
+			          error );
+			break;
+
+		case 3:
+			result = libfsxfs_file_entry_get_access_time(
+			          file_entry,
+			          &value_time,
+			          error );
+			break;
+
+		case 4:
+			result = libfsxfs_file_entry_get_inode_change_time(
+			          file_entry,
+			          &value_time,
+			          error );
+			break;
+
+		case 5:
+			result = libfsxfs_file_entry_get_file_mode(
+			          file_entry,
+			          &value_16bit,
+			          error );
+			break;
+
+		case 6:
+			result = libfsxfs_file_entry_get_number_of_links(
+			          file_entry,
+			          &value_32bit,
+			          error );
+			break;
+
+		case 7:
+			result = libfsxfs_file_entry_get_owner_identifier(
+			          file_entry,
+			          &value_32bit,
+			          error );
+			break;
+
+		case 8:
+			result = libfsxfs_file_entry_get_group_identifier(
+			          file_entry,
+			          &value_32bit,
+			          error );
+			break;
+
+		case 9:
+			result = libfsxfs_file_entry_get_device_identifier(
+			          file_entry,
+			          &value_32bit,
+			          error );
+			break;
+
+		case 10:
+			result = libfsxfs_file_entry_get_device_number(
+			          file_entry,
+			          &value_32bit,
+			          &value_32bit,
+			          error );
+			break;
+
+		case 11:
+			result = libfsxfs_file_entry_get_utf8_name_size(
+			          file_entry,
+			          &value_size,
+			          error );
+			break;
+
+		case 12:
+			result = libfsxfs_file_entry_get_utf8_name(
+			          file_entry,
+			          utf8_string,
+			          32,
+			          error );
+			break;
+
+		case 13:
+			result = libfsxfs_file_entry_get_utf8_symbolic_link_target_size(
+			          file_entry,
+			          &value_size,
+			          error );
+			break;
+
+		case 14:
+			result = libfsxfs_file_entry_get_utf8_symbolic_link_target(
+			          file_entry,
+			          utf8_string,
+			          32,
+			          error );
+			break;
+
+		case 15:
+			result = libfsxfs_file_entry_get_utf16_name_size(
+			          file_entry,
+			          &value_size,
+			          error );
+			break;
+
+		case 16:
+			result = libfsxfs_file_entry_get_utf16_name(
+			          file_entry,
+			          utf16_string,
+			          32,
+			          error );
+			break;
+
+		case 17:
+			result = libfsxfs_file_entry_get_utf16_symbolic_link_target_size(
+			          file_entry,
+			          &value_size,
+			          error );
+			break;
+
+		case 18:
+			result = libfsxfs_file_entry_get_utf16_symbolic_link_target(
+			          file_entry,
+			          utf16_string,
+			          32,
+			          error );
+			break;
+
+		case 19:
+			result = libfsxfs_file_entry_get_number_of_extended_attributes(
+			          file_entry,
+			          &value_int,
+			          error );
+			break;
+
+		case 20:
+			result = libfsxfs_file_entry_get_extended_attribute_by_index(
+			          file_entry,
+			          0,
+			          &extended_attribute,
+			          error );
+			break;
+
+		case 21:
+			result = libfsxfs_file_entry_has_extended_attribute_by_utf8_name(
+			          file_entry,
+			          utf8_name,
+			          9,
+			          error );
+			break;
+
+		case 22:
+			result = libfsxfs_file_entry_get_extended_attribute_by_utf8_name(
+			          file_entry,
+			          utf8_name,
+			          9,
+			          &extended_attribute,
+			          error );
+			break;
+
+		case 23:
+			result = libfsxfs_file_entry_has_extended_attribute_by_utf16_name(
+			          file_entry,
+			          utf16_name,
+			          9,
+			          error );
+			break;
+
+		case 24:
+			result = libfsxfs_file_entry_get_extended_attribute_by_utf16_name(
+			          file_entry,
+			          utf16_name,
+			          9,
+			          &extended_attribute,
+			          error );
+			break;
+
+		case 25:
+			result = libfsxfs_file_entry_get_number_of_sub_file_entries(
+			          file_entry,
+			          &value_int,
+			          error );
+			break;
+
+		case 26:
+			result = libfsxfs_file_entry_get_sub_file_entry_by_index(
+			          file_entry,
+			          1,
+			          &sub_file_entry,
+			          error );
+			break;
+
+		case 27:
+			result = (int) libfsxfs_file_entry_read_buffer(
+			          file_entry,
+			          utf8_string,
+			          4,
+			          error );
+			break;
+
+		case 28:
+			result = (int) libfsxfs_file_entry_read_buffer_at_offset(
+			          file_entry,
+			          utf8_string,
+			          4,
+			          0,
+			          error );
+			break;
+
+		case 29:
+			result = (int) libfsxfs_file_entry_seek_offset(
+			          file_entry,
+			          1,
+			          SEEK_SET,
+			          error );
+			break;
+
+		case 30:
+			result = libfsxfs_file_entry_get_offset(
+			          file_entry,
+			          &value_offset,
+			          error );
+			break;
+
+		case 31:
+			result = libfsxfs_file_entry_get_size(
+			          file_entry,
+			          &value_size64,
+			          error );
+			break;
+
+		case 32:
+			result = libfsxfs_file_entry_get_number_of_extents(
+			          file_entry,
+			          &value_int,
+			          error );
+			break;
+
+		case 33:
+			result = libfsxfs_file_entry_get_extent_by_index(
+			          file_entry,
+			          0,
+			          &value_offset,
+			          &value_size64,
+			          &value_32bit,
+			          error );
+			break;
+
+		default:
+			break;
+	}
+	if( extended_attribute != NULL )
+	{
+		libfsxfs_extended_attribute_free(
+		 &extended_attribute,
+		 NULL );
+	}
+	if( sub_file_entry != NULL )
+	{
+		libfsxfs_file_entry_free(
+		 &sub_file_entry,
+		 NULL );
+	}
+	return( result );
+}
+
+/* Tests the libfsxfs_file_entry functions with failing memory functions and read/write locks
+ * Every function is tested on a newly retrieved file entry so that the data
+ * that is read on demand is read again
+ * Returns 1 if successful or 0 if not
+ */
+int fsxfs_test_file_entry_function_failures(
+     libfsxfs_volume_t *volume )
+{
+	libcerror_error_t *error          = NULL;
+	libfsxfs_file_entry_t *file_entry = NULL;
+	int *attempts_before_fail         = NULL;
+	int failure_type                  = 0;
+	int function_index                = 0;
+	int number_of_failure_types       = FSXFS_TEST_NUMBER_OF_MEMORY_FUNCTIONS;
+	int result                        = 0;
+	int test_number                   = 0;
+
+#if defined( HAVE_FSXFS_TEST_RWLOCK )
+	number_of_failure_types = FSXFS_TEST_NUMBER_OF_MEMORY_FUNCTIONS + 2;
+#endif
+
+	for( function_index = 0;
+	     function_index < FSXFS_TEST_FILE_ENTRY_NUMBER_OF_FUNCTIONS;
+	     function_index++ )
+	{
+		for( failure_type = 0;
+		     failure_type < number_of_failure_types;
+		     failure_type++ )
+		{
+			if( failure_type < FSXFS_TEST_NUMBER_OF_MEMORY_FUNCTIONS )
+			{
+				attempts_before_fail = fsxfs_test_memory_get_attempts_before_fail(
+				                        failure_type );
+			}
+#if defined( HAVE_FSXFS_TEST_RWLOCK )
+			else if( failure_type == FSXFS_TEST_NUMBER_OF_MEMORY_FUNCTIONS )
+			{
+				attempts_before_fail = &fsxfs_test_pthread_rwlock_lock_attempts_before_fail;
+			}
+			else
+			{
+				attempts_before_fail = &fsxfs_test_pthread_rwlock_unlock_attempts_before_fail;
+			}
+#endif
+
+			/* Let every call of the memory or read/write lock function fail once
+			 */
+			for( test_number = 0;
+			     test_number < 128;
+			     test_number++ )
+			{
+				result = libfsxfs_volume_get_file_entry_by_utf8_path(
+				          volume,
+				          (const uint8_t *) fsxfs_test_file_entry_function_paths[ function_index ],
+				          narrow_string_length(
+				           fsxfs_test_file_entry_function_paths[ function_index ] ),
+				          &file_entry,
+				          &error );
+
+				FSXFS_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 1 );
+
+				*attempts_before_fail = test_number;
+
+				result = fsxfs_test_file_entry_call_function(
+				          file_entry,
+				          function_index,
+				          &error );
+
+				if( *attempts_before_fail != -1 )
+				{
+					*attempts_before_fail = -1;
+
+					FSXFS_TEST_ASSERT_NOT_EQUAL_INT(
+					 "result",
+					 result,
+					 -1 );
+
+					test_number = 128;
+				}
+				else
+				{
+					FSXFS_TEST_ASSERT_EQUAL_INT(
+					 "result",
+					 result,
+					 -1 );
+
+					FSXFS_TEST_ASSERT_IS_NOT_NULL(
+					 "error",
+					 error );
+
+					libcerror_error_free(
+					 &error );
+				}
+				result = libfsxfs_file_entry_free(
+				          &file_entry,
+				          &error );
+
+				FSXFS_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 1 );
+			}
+		}
+	}
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( file_entry != NULL )
+	{
+		libfsxfs_file_entry_free(
+		 &file_entry,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( HAVE_FSXFS_TEST_MEMORY ) */
+
+#if defined( __GNUC__ ) && !defined( LIBFSXFS_DLL_IMPORT )
+
+/* Tests the libfsxfs_file_entry functions with internal values that are missing or already set
+ * Returns 1 if successful or 0 if not
+ */
+int fsxfs_test_file_entry_missing_values(
+     libfsxfs_volume_t *volume )
+{
+	libfsxfs_internal_file_entry_t internal_file_entry;
+	libfsxfs_inode_t inode;
+
+	uint8_t utf8_string[ 4 ];
+
+	uint16_t utf16_name[ 10 ]                         = { 'u', 's', 'e', 'r', '.', 't', 'e', 's', 't', 0 };
+	const uint8_t *utf8_name                          = (const uint8_t *) "user.test";
+	libcerror_error_t *error                          = NULL;
+	libfsxfs_attribute_values_t *attribute_values     = NULL;
+	libfsxfs_extended_attribute_t *extended_attribute = NULL;
+	libfsxfs_file_entry_t *file_entry                 = NULL;
+	libfsxfs_inode_t *safe_inode                      = NULL;
+	size_t name_size                                  = 0;
+	off64_t offset                                    = 0;
+	ssize_t read_count                                = 0;
+	int result                                        = 0;
+
+	/* Test the internal functions with a missing file entry or inode
+	 */
+	memory_set(
+	 &internal_file_entry,
+	 0,
+	 sizeof( libfsxfs_internal_file_entry_t ) );
+
+	result = libfsxfs_internal_file_entry_get_directory(
+	          NULL,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_internal_file_entry_get_symbolic_link_data(
+	          NULL,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_internal_file_entry_get_extended_attributes(
+	          NULL,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_internal_file_entry_get_directory(
+	          &internal_file_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_internal_file_entry_get_symbolic_link_data(
+	          &internal_file_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_internal_file_entry_get_extended_attributes(
+	          &internal_file_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_internal_file_entry_get_attribute_values_by_utf8_name(
+	          NULL,
+	          utf8_name,
+	          9,
+	          &attribute_values,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_internal_file_entry_get_attribute_values_by_utf16_name(
+	          NULL,
+	          utf16_name,
+	          9,
+	          &attribute_values,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* The extended attributes array is missing
+	 */
+	internal_file_entry.inode = (libfsxfs_inode_t *) &inode;
+
+	memory_set(
+	 &inode,
+	 0,
+	 sizeof( libfsxfs_inode_t ) );
+
+	result = libfsxfs_internal_file_entry_get_attribute_values_by_utf8_name(
+	          &internal_file_entry,
+	          utf8_name,
+	          9,
+	          &attribute_values,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_internal_file_entry_get_attribute_values_by_utf16_name(
+	          &internal_file_entry,
+	          utf16_name,
+	          9,
+	          &attribute_values,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* The values that are read on demand are already set
+	 */
+	internal_file_entry.directory          = (libfsxfs_directory_t *) 0x12345678UL;
+	internal_file_entry.symbolic_link_data = (uint8_t *) 0x12345678UL;
+
+	result = libfsxfs_internal_file_entry_get_directory(
+	          &internal_file_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_internal_file_entry_get_symbolic_link_data(
+	          &internal_file_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test with an extended attribute that is already set
+	 */
+	result = libfsxfs_volume_get_file_entry_by_utf8_path(
+	          volume,
+	          (const uint8_t *) "/file.txt",
+	          9,
+	          &file_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	extended_attribute = (libfsxfs_extended_attribute_t *) 0x12345678UL;
+
+	result = libfsxfs_file_entry_get_extended_attribute_by_index(
+	          file_entry,
+	          0,
+	          &extended_attribute,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_file_entry_get_extended_attribute_by_utf8_name(
+	          file_entry,
+	          utf8_name,
+	          9,
+	          &extended_attribute,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_file_entry_get_extended_attribute_by_utf16_name(
+	          file_entry,
+	          utf16_name,
+	          9,
+	          &extended_attribute,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	extended_attribute = NULL;
+
+	result = libfsxfs_file_entry_free(
+	          &file_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test with a name that is not valid UTF-8
+	 */
+	result = libfsxfs_volume_get_file_entry_by_utf8_path(
+	          volume,
+	          (const uint8_t *) "/file.txt",
+	          9,
+	          &file_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	( (libfsxfs_internal_file_entry_t *) file_entry )->directory_entry->name[ 0 ] = 0xff;
+
+	result = libfsxfs_file_entry_get_utf8_name_size(
+	          file_entry,
+	          &name_size,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_file_entry_get_utf16_name_size(
+	          file_entry,
+	          &name_size,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test the data functions with a missing inode
+	 */
+	safe_inode = ( (libfsxfs_internal_file_entry_t *) file_entry )->inode;
+
+	( (libfsxfs_internal_file_entry_t *) file_entry )->inode = NULL;
+
+	read_count = libfsxfs_file_entry_read_buffer(
+	              file_entry,
+	              utf8_string,
+	              4,
+	              &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_SSIZE(
+	 "read_count",
+	 read_count,
+	 (ssize_t) -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	read_count = libfsxfs_file_entry_read_buffer_at_offset(
+	              file_entry,
+	              utf8_string,
+	              4,
+	              0,
+	              &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_SSIZE(
+	 "read_count",
+	 read_count,
+	 (ssize_t) -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	offset = libfsxfs_file_entry_seek_offset(
+	          file_entry,
+	          0,
+	          SEEK_SET,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT64(
+	 "offset",
+	 offset,
+	 (int64_t) -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_file_entry_get_offset(
+	          file_entry,
+	          &offset,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	( (libfsxfs_internal_file_entry_t *) file_entry )->inode = safe_inode;
+
+	safe_inode = NULL;
+
+	result = libfsxfs_file_entry_free(
+	          &file_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( file_entry != NULL )
+	{
+		if( safe_inode != NULL )
+		{
+			( (libfsxfs_internal_file_entry_t *) file_entry )->inode = safe_inode;
+		}
+		libfsxfs_file_entry_free(
+		 &file_entry,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( __GNUC__ ) && !defined( LIBFSXFS_DLL_IMPORT ) */
+
+#if defined( __GNUC__ ) && !defined( LIBFSXFS_DLL_IMPORT )
+
+/* Tests the libfsxfs_file_entry functions with damaged values and failing functions
+ * Returns 1 if successful or 0 if not
+ */
+int fsxfs_test_file_entry_damaged_values(
+     void )
+{
+	uint16_t utf16_name[ 10 ]                           = { 'u', 's', 'e', 'r', '.', 't', 'e', 's', 't', 0 };
+
+	libbfio_handle_t *file_io_handle                    = NULL;
+	libcdata_array_t *array                             = NULL;
+	libcdata_array_t *empty_array                       = NULL;
+	libcerror_error_t *error                            = NULL;
+	libfsxfs_attribute_values_t *attribute_values       = NULL;
+	libfsxfs_file_entry_t *file_entry                   = NULL;
+	libfsxfs_internal_file_entry_t *internal_file_entry = NULL;
+	libfsxfs_volume_t *volume                           = NULL;
+	uint8_t *image_data                                 = NULL;
+	size_t image_size                                   = 0;
+	size_t value_size                                   = 0;
+	int number_of_entries                               = 0;
+	int result                                          = 0;
+
+#if defined( HAVE_FSXFS_TEST_MEMORY )
+	uint16_t utf16_bogus[ 6 ]                           = { 'b', 'o', 'g', 'u', 's', 0 };
+	libfsxfs_file_entry_t *sub_file_entry               = NULL;
+#endif
+#if defined( HAVE_FSXFS_TEST_RWLOCK )
+	int *attempts_before_fail                           = NULL;
+	int failure_type                                    = 0;
+#endif
+
+	image_data = fsxfs_test_data_generate_volume_image(
+	              &image_size,
+	              &error );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "image_data",
+	 image_data );
+
+	/* The size of the target of the symbolic link is 0
+	 */
+	image_data[ 34816 + 56 + 7 ] = 0;
+
+	result = fsxfs_test_open_file_io_handle(
+	          &file_io_handle,
+	          image_data,
+	          image_size,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_volume_initialize(
+	          &volume,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_volume_open_file_io_handle(
+	          volume,
+	          file_io_handle,
+	          LIBFSXFS_OPEN_READ,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_volume_get_file_entry_by_utf8_path(
+	          volume,
+	          (const uint8_t *) "/symlink",
+	          8,
+	          &file_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_file_entry_get_utf8_symbolic_link_target_size(
+	          file_entry,
+	          &value_size,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_file_entry_free(
+	          &file_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* The internal values are damaged
+	 */
+	result = libfsxfs_volume_get_file_entry_by_utf8_path(
+	          volume,
+	          (const uint8_t *) "/file.txt",
+	          9,
+	          &file_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	internal_file_entry = (libfsxfs_internal_file_entry_t *) file_entry;
+
+	result = libfsxfs_internal_file_entry_get_extended_attributes(
+	          internal_file_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_internal_file_entry_get_extended_attributes(
+	          internal_file_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	array = internal_file_entry->extended_attributes_array;
+
+	result = libcdata_array_initialize(
+	          &empty_array,
+	          1,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* The extended attributes array contains an entry without a value
+	 */
+	internal_file_entry->extended_attributes_array = empty_array;
+
+	result = libfsxfs_internal_file_entry_get_attribute_values_by_utf8_name(
+	          internal_file_entry,
+	          (const uint8_t *) "user.test",
+	          9,
+	          &attribute_values,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_internal_file_entry_get_attribute_values_by_utf16_name(
+	          internal_file_entry,
+	          utf16_name,
+	          9,
+	          &attribute_values,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	internal_file_entry->extended_attributes_array = array;
+
+	result = libcdata_array_free(
+	          &empty_array,
+	          NULL,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_file_entry_free(
+	          &file_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* The directory entries array is missing
+	 */
+	result = libfsxfs_volume_get_file_entry_by_utf8_path(
+	          volume,
+	          (const uint8_t *) "/subdir",
+	          7,
+	          &file_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_file_entry_get_number_of_sub_file_entries(
+	          file_entry,
+	          &number_of_entries,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	internal_file_entry = (libfsxfs_internal_file_entry_t *) file_entry;
+	array               = internal_file_entry->directory->entries_array;
+
+	internal_file_entry->directory->entries_array = NULL;
+
+	result = libfsxfs_file_entry_get_number_of_sub_file_entries(
+	          file_entry,
+	          &number_of_entries,
+	          &error );
+
+	internal_file_entry->directory->entries_array = array;
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_file_entry_free(
+	          &file_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+#if defined( HAVE_FSXFS_TEST_RWLOCK )
+
+	/* Retrieving a sub file entry by name with failing read/write locks
+	 */
+	for( failure_type = 0;
+	     failure_type < 2;
+	     failure_type++ )
+	{
+		if( failure_type == 0 )
+		{
+			attempts_before_fail = &fsxfs_test_pthread_rwlock_lock_attempts_before_fail;
+		}
+		else
+		{
+			attempts_before_fail = &fsxfs_test_pthread_rwlock_unlock_attempts_before_fail;
+		}
+
+		result = libfsxfs_volume_get_file_entry_by_utf8_path(
+		          volume,
+		          (const uint8_t *) "/",
+		          1,
+		          &file_entry,
+		          &error );
+
+		FSXFS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libfsxfs_file_entry_get_number_of_sub_file_entries(
+		          file_entry,
+		          &number_of_entries,
+		          &error );
+
+		FSXFS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		*attempts_before_fail = 0;
+
+		result = libfsxfs_file_entry_get_sub_file_entry_by_utf8_name(
+		          file_entry,
+		          (const uint8_t *) "bogus",
+		          5,
+		          &sub_file_entry,
+		          &error );
+
+		FSXFS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		FSXFS_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+
+		result = libfsxfs_file_entry_get_number_of_sub_file_entries(
+		          file_entry,
+		          &number_of_entries,
+		          &error );
+
+		FSXFS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		*attempts_before_fail = 0;
+
+		result = libfsxfs_file_entry_get_sub_file_entry_by_utf16_name(
+		          file_entry,
+		          utf16_bogus,
+		          5,
+		          &sub_file_entry,
+		          &error );
+
+		FSXFS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		FSXFS_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+
+		result = libfsxfs_file_entry_free(
+		          &file_entry,
+		          &error );
+
+		FSXFS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+	/* The destruction of the lock of the file entry fails
+	 */
+
+	result = libfsxfs_volume_get_file_entry_by_utf8_path(
+	          volume,
+	          (const uint8_t *) "/file.txt",
+	          9,
+	          &file_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	fsxfs_test_pthread_rwlock_destroy_attempts_before_fail = 0;
+
+	result = libfsxfs_file_entry_free(
+	          &file_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	FSXFS_TEST_ASSERT_IS_NULL(
+	 "file_entry",
+	 file_entry );
+
+#endif /* defined( HAVE_FSXFS_TEST_RWLOCK ) */
+
+#if defined( HAVE_FSXFS_TEST_MEMORY )
+
+	/* The directory cannot be read when retrieving a sub file entry by name
+	 */
+
+	result = libfsxfs_volume_get_file_entry_by_utf8_path(
+	          volume,
+	          (const uint8_t *) "/",
+	          1,
+	          &file_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	fsxfs_test_malloc_attempts_before_fail = 0;
+
+	result = libfsxfs_file_entry_get_sub_file_entry_by_utf8_name(
+	          file_entry,
+	          (const uint8_t *) "bogus",
+	          5,
+	          &sub_file_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	fsxfs_test_malloc_attempts_before_fail = -1;
+
+	result = libfsxfs_file_entry_free(
+	          &file_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_volume_get_file_entry_by_utf8_path(
+	          volume,
+	          (const uint8_t *) "/",
+	          1,
+	          &file_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	fsxfs_test_malloc_attempts_before_fail = 0;
+
+	result = libfsxfs_file_entry_get_sub_file_entry_by_utf16_name(
+	          file_entry,
+	          utf16_bogus,
+	          5,
+	          &sub_file_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	fsxfs_test_malloc_attempts_before_fail = -1;
+
+	result = libfsxfs_file_entry_free(
+	          &file_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+#endif /* defined( HAVE_FSXFS_TEST_MEMORY ) */
+
+	result = libfsxfs_volume_free(
+	          &volume,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = fsxfs_test_close_file_io_handle(
+	          &file_io_handle,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	memory_free(
+	 image_data );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( empty_array != NULL )
+	{
+		internal_file_entry->extended_attributes_array = array;
+
+		libcdata_array_free(
+		 &empty_array,
+		 NULL,
+		 NULL );
+	}
+	if( file_entry != NULL )
+	{
+		libfsxfs_file_entry_free(
+		 &file_entry,
+		 NULL );
+	}
+	if( volume != NULL )
+	{
+		libfsxfs_volume_free(
+		 &volume,
+		 NULL );
+	}
+	if( file_io_handle != NULL )
+	{
+		libbfio_handle_free(
+		 &file_io_handle,
+		 NULL );
+	}
+	if( image_data != NULL )
+	{
+		memory_free(
+		 image_data );
+	}
+	return( 0 );
+}
+
+#endif /* defined( __GNUC__ ) && !defined( LIBFSXFS_DLL_IMPORT ) */
+
+#if defined( __GNUC__ ) && !defined( LIBFSXFS_DLL_IMPORT ) && defined( HAVE_FSXFS_TEST_MEMORY )
+
+/* Tests the libfsxfs_file_entry_initialize function with a failing allocation
+ * Returns 1 if successful or 0 if not
+ */
+int fsxfs_test_file_entry_initialize_failure(
+     void )
+{
+	libcerror_error_t *error          = NULL;
+	libfsxfs_file_entry_t *file_entry = NULL;
+	libfsxfs_inode_t *inode           = NULL;
+	int result                        = 0;
+
+	result = libfsxfs_inode_initialize(
+	          &inode,
+	          512,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	inode->file_mode = 0x81a4;
+	inode->fork_type = LIBFSXFS_FORK_TYPE_INLINE_DATA;
+	inode->size      = 4;
+
+	fsxfs_test_malloc_attempts_before_fail = 1;
+
+	result = libfsxfs_file_entry_initialize(
+	          &file_entry,
+	          NULL,
+	          NULL,
+	          NULL,
+	          64,
+	          inode,
+	          NULL,
+	          &error );
+
+	fsxfs_test_malloc_attempts_before_fail = -1;
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NULL(
+	 "file_entry",
+	 file_entry );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_inode_free(
+	          &inode,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( inode != NULL )
+	{
+		libfsxfs_inode_free(
+		 &inode,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( __GNUC__ ) && !defined( LIBFSXFS_DLL_IMPORT ) && defined( HAVE_FSXFS_TEST_MEMORY ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -2115,6 +3759,24 @@ int main(
 	 fsxfs_test_file_entry_read_and_extents,
 	 volume );
 
+#if defined( HAVE_FSXFS_TEST_MEMORY )
+
+	FSXFS_TEST_RUN_WITH_ARGS(
+	 "fsxfs_test_file_entry_function_failures",
+	 fsxfs_test_file_entry_function_failures,
+	 volume );
+
+#endif /* defined( HAVE_FSXFS_TEST_MEMORY ) */
+
+#if defined( __GNUC__ ) && !defined( LIBFSXFS_DLL_IMPORT )
+
+	FSXFS_TEST_RUN_WITH_ARGS(
+	 "fsxfs_test_file_entry_missing_values",
+	 fsxfs_test_file_entry_missing_values,
+	 volume );
+
+#endif /* defined( __GNUC__ ) && !defined( LIBFSXFS_DLL_IMPORT ) */
+
 	FSXFS_TEST_RUN_WITH_ARGS(
 	 "fsxfs_test_file_entry_edge_cases",
 	 fsxfs_test_file_entry_edge_cases,
@@ -2151,6 +3813,24 @@ int main(
 
 	memory_free(
 	 image_data );
+
+	image_data = NULL;
+
+#if defined( __GNUC__ ) && !defined( LIBFSXFS_DLL_IMPORT )
+
+	FSXFS_TEST_RUN(
+	 "libfsxfs_file_entry_damaged_values",
+	 fsxfs_test_file_entry_damaged_values );
+
+#if defined( HAVE_FSXFS_TEST_MEMORY )
+
+	FSXFS_TEST_RUN(
+	 "libfsxfs_file_entry_initialize_failure",
+	 fsxfs_test_file_entry_initialize_failure );
+
+#endif /* defined( HAVE_FSXFS_TEST_MEMORY ) */
+
+#endif /* defined( __GNUC__ ) && !defined( LIBFSXFS_DLL_IMPORT ) */
 
 	return( EXIT_SUCCESS );
 
