@@ -31,6 +31,7 @@
 #include <stdlib.h>
 #endif
 
+#include "fsxfs_test_rwlock.h"
 #include "fsxfs_test_data.h"
 #include "fsxfs_test_libcerror.h"
 #include "fsxfs_test_libcpath.h"
@@ -876,6 +877,300 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the mount_handle_open function with an invalid volume offset
+ * Returns 1 if successful or 0 if not
+ */
+int fsxfs_test_tools_mount_handle_volume_offset(
+     void )
+{
+	libcerror_error_t *error = NULL;
+	mount_handle_t *handle = NULL;
+	int result               = 0;
+
+	result = mount_handle_initialize(
+	          &handle,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* A negative volume offset cannot be set on the file range
+	 */
+	handle->volume_offset = -1;
+
+	result = mount_handle_open(
+	          handle,
+	          _SYSTEM_STRING( "tmp_fsxfs_test_missing.xfs" ),
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = mount_handle_free(
+	          &handle,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( handle != NULL )
+	{
+		mount_handle_free(
+		 &handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
+/* Tests the mount_handle functions with failing functions
+ * Returns 1 if successful or 0 if not
+ */
+int fsxfs_test_tools_mount_handle_failures(
+     void )
+{
+	libcerror_error_t *error         = NULL;
+	mount_file_system_t *file_system = NULL;
+	mount_handle_t *mount_handle     = NULL;
+	int result                       = 0;
+
+	result = fsxfs_test_data_write_volume_image(
+	          _SYSTEM_STRING( "tmp_fsxfs_test_tools_mount_handle_failures.xfs" ),
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_handle_initialize(
+	          &mount_handle,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	file_system = mount_handle->file_system;
+
+	/* The file system is missing
+	 */
+	mount_handle->file_system = NULL;
+
+	result = mount_handle_signal_abort(
+	          mount_handle,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = mount_handle_close(
+	          mount_handle,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	mount_handle->file_system = file_system;
+
+	file_system = NULL;
+
+#if defined( HAVE_FSXFS_TEST_RWLOCK )
+
+	/* The destruction of the lock of the volume fails when closing
+	 */
+	result = mount_handle_open(
+	          mount_handle,
+	          _SYSTEM_STRING( "tmp_fsxfs_test_tools_mount_handle_failures.xfs" ),
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	fsxfs_test_pthread_rwlock_destroy_attempts_before_fail = 0;
+
+	result = mount_handle_close(
+	          mount_handle,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	fsxfs_test_pthread_rwlock_destroy_attempts_before_fail = -1;
+
+	result = mount_handle_close(
+	          mount_handle,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+#endif /* defined( HAVE_FSXFS_TEST_RWLOCK ) */
+
+	result = mount_handle_free(
+	          &mount_handle,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	remove(
+	 "tmp_fsxfs_test_tools_mount_handle_failures.xfs" );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( mount_handle != NULL )
+	{
+		if( file_system != NULL )
+		{
+			mount_handle->file_system = file_system;
+		}
+		mount_handle_close(
+		 mount_handle,
+		 NULL );
+		mount_handle_free(
+		 &mount_handle,
+		 NULL );
+	}
+	remove(
+	 "tmp_fsxfs_test_tools_mount_handle_failures.xfs" );
+
+	return( 0 );
+}
+
+#if defined( HAVE_FSXFS_TEST_MEMORY )
+
+/* Tests the mount_handle_open function with a file that does not exist
+ * Returns 1 if successful or 0 if not
+ */
+int fsxfs_test_tools_mount_handle_open_missing_file(
+     void )
+{
+	libcerror_error_t *error = NULL;
+	mount_handle_t *handle   = NULL;
+	int result               = 0;
+	int test_number          = 0;
+
+	/* Let the allocations done while opening a file that does not exist fail
+	 */
+	for( test_number = 0;
+	     test_number < 32;
+	     test_number++ )
+	{
+		result = mount_handle_initialize(
+		          &handle,
+		          &error );
+
+		FSXFS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		fsxfs_test_malloc_attempts_before_fail = test_number;
+
+		result = mount_handle_open(
+		          handle,
+		          _SYSTEM_STRING( "tmp_fsxfs_test_missing.xfs" ),
+		          &error );
+
+		fsxfs_test_malloc_attempts_before_fail = -1;
+
+		FSXFS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		libcerror_error_free(
+		 &error );
+
+		result = mount_handle_free(
+		          &handle,
+		          &error );
+
+		FSXFS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( handle != NULL )
+	{
+		mount_handle_free(
+		 &handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( HAVE_FSXFS_TEST_MEMORY ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -902,6 +1197,22 @@ int main(
 	FSXFS_TEST_RUN(
 	 "mount_handle_open_and_query",
 	 fsxfs_test_tools_mount_handle_open_and_query );
+
+	FSXFS_TEST_RUN(
+	 "mount_handle_volume_offset",
+	 fsxfs_test_tools_mount_handle_volume_offset );
+
+	FSXFS_TEST_RUN(
+	 "mount_handle_failures",
+	 fsxfs_test_tools_mount_handle_failures );
+
+#if defined( HAVE_FSXFS_TEST_MEMORY )
+
+	FSXFS_TEST_RUN(
+	 "mount_handle_open_missing_file",
+	 fsxfs_test_tools_mount_handle_open_missing_file );
+
+#endif /* defined( HAVE_FSXFS_TEST_MEMORY ) */
 
 	return( EXIT_SUCCESS );
 

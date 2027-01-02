@@ -21,6 +21,7 @@
 
 #include <common.h>
 #include <file_stream.h>
+#include <memory.h>
 #include <types.h>
 
 #if defined( HAVE_STDLIB_H ) || defined( WINAPI )
@@ -37,6 +38,7 @@
 #include "fsxfs_test_unused.h"
 
 #include "../libfsxfs/libfsxfs_block_directory.h"
+#include "../libfsxfs/libfsxfs_block_directory_header.h"
 #include "../libfsxfs/libfsxfs_directory_entry.h"
 #include "../libfsxfs/libfsxfs_io_handle.h"
 
@@ -1045,6 +1047,848 @@ on_error:
 
 #endif /* defined( __GNUC__ ) && !defined( LIBFSXFS_DLL_IMPORT ) */
 
+#if defined( __GNUC__ ) && !defined( LIBFSXFS_DLL_IMPORT )
+
+/* Tests the libfsxfs_block_directory_read_data function with entries that are out of bounds
+ * Returns 1 if successful or 0 if not
+ */
+int fsxfs_test_block_directory_entry_bounds(
+     void )
+{
+	uint8_t data[ 64 ];
+
+	libcdata_array_t *entries_array               = NULL;
+	libcerror_error_t *error                      = NULL;
+	libfsxfs_block_directory_t *block_directory   = NULL;
+	libfsxfs_io_handle_t *io_handle               = NULL;
+	int result                                    = 0;
+
+	result = libfsxfs_io_handle_initialize(
+	          &io_handle,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libcdata_array_initialize(
+	          &entries_array,
+	          0,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	io_handle->format_version = 4;
+
+	/* The remaining data is too small for an entry
+	 */
+	memory_set(
+	 data,
+	 0,
+	 64 );
+
+	memory_copy(
+	 data,
+	 "XD2D",
+	 4 );
+
+	result = libfsxfs_block_directory_initialize(
+	          &block_directory,
+	          64,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_block_directory_read_data(
+	          block_directory,
+	          io_handle,
+	          data,
+	          18,
+	          entries_array,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_block_directory_free(
+	          &block_directory,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* The unused entry is too small
+	 */
+	memory_set(
+	 data,
+	 0,
+	 64 );
+
+	memory_copy(
+	 data,
+	 "XD2D",
+	 4 );
+
+	data[ 16 ] = 0xff;
+	data[ 17 ] = 0xff;
+	data[ 19 ] = 2;
+
+	result = libfsxfs_block_directory_initialize(
+	          &block_directory,
+	          64,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_block_directory_read_data(
+	          block_directory,
+	          io_handle,
+	          data,
+	          64,
+	          entries_array,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_block_directory_free(
+	          &block_directory,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* The remaining data is too small for a used entry
+	 */
+	memory_set(
+	 data,
+	 0,
+	 64 );
+
+	memory_copy(
+	 data,
+	 "XD2D",
+	 4 );
+
+	result = libfsxfs_block_directory_initialize(
+	          &block_directory,
+	          64,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_block_directory_read_data(
+	          block_directory,
+	          io_handle,
+	          data,
+	          20,
+	          entries_array,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_block_directory_free(
+	          &block_directory,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* The name of the used entry exceeds the data
+	 */
+	memory_set(
+	 data,
+	 0,
+	 64 );
+
+	memory_copy(
+	 data,
+	 "XD2D",
+	 4 );
+
+	data[ 24 ] = 200;
+
+	result = libfsxfs_block_directory_initialize(
+	          &block_directory,
+	          64,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_block_directory_read_data(
+	          block_directory,
+	          io_handle,
+	          data,
+	          64,
+	          entries_array,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_block_directory_free(
+	          &block_directory,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libcdata_array_free(
+	          &entries_array,
+	          (int (*)(intptr_t **, libcerror_error_t **)) &libfsxfs_directory_entry_free,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_io_handle_free(
+	          &io_handle,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( block_directory != NULL )
+	{
+		libfsxfs_block_directory_free(
+		 &block_directory,
+		 NULL );
+	}
+	if( entries_array != NULL )
+	{
+		libcdata_array_free(
+		 &entries_array,
+		 (int (*)(intptr_t **, libcerror_error_t **)) &libfsxfs_directory_entry_free,
+		 NULL );
+	}
+	if( io_handle != NULL )
+	{
+		libfsxfs_io_handle_free(
+		 &io_handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( __GNUC__ ) && !defined( LIBFSXFS_DLL_IMPORT ) */
+
+#if defined( __GNUC__ ) && !defined( LIBFSXFS_DLL_IMPORT )
+
+/* Tests reading a version 3 block directory with failing memory functions and damaged data
+ * Returns 1 if successful or 0 if not
+ */
+int fsxfs_test_block_directory_version3(
+     void )
+{
+	uint8_t data[ 96 ];
+
+	libbfio_handle_t *file_io_handle            = NULL;
+	libcdata_array_t *entries_array             = NULL;
+	libcerror_error_t *error                    = NULL;
+	libfsxfs_block_directory_t *block_directory = NULL;
+	libfsxfs_block_directory_header_t *header   = NULL;
+	libfsxfs_io_handle_t *io_handle             = NULL;
+	int number_of_entries                       = 0;
+	int result                                  = 0;
+
+#if defined( HAVE_FSXFS_TEST_MEMORY )
+	int *attempts_before_fail       = NULL;
+	int failure_type                = 0;
+	int test_number                 = 0;
+#endif
+
+	result = libfsxfs_io_handle_initialize(
+	          &io_handle,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libcdata_array_initialize(
+	          &entries_array,
+	          0,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_block_directory_initialize(
+	          &block_directory,
+	          0,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	io_handle->format_version = 5;
+
+	/* Version 3 block directory with a footer: header of 64 bytes, used entry with
+	 * inode number = 65 and name "a", no hashes
+	 */
+	memory_set(
+	 data,
+	 0,
+	 96 );
+
+	memory_copy(
+	 data,
+	 "XDB3",
+	 4 );
+
+	data[ 64 + 7 ] = 65;
+	data[ 64 + 8 ] = 1;
+	data[ 64 + 9 ] = 'a';
+
+	result = libfsxfs_block_directory_initialize(
+	          &block_directory,
+	          88,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_block_directory_read_data(
+	          block_directory,
+	          io_handle,
+	          data,
+	          88,
+	          entries_array,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libcdata_array_get_number_of_entries(
+	          entries_array,
+	          &number_of_entries,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "number_of_entries",
+	 number_of_entries,
+	 1 );
+
+	/* The header and footer are already set
+	 */
+	result = libfsxfs_block_directory_read_data(
+	          block_directory,
+	          io_handle,
+	          data,
+	          88,
+	          entries_array,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	header = block_directory->header;
+
+	block_directory->header = NULL;
+
+	result = libfsxfs_block_directory_read_data(
+	          block_directory,
+	          io_handle,
+	          data,
+	          88,
+	          entries_array,
+	          &error );
+
+	block_directory->header = header;
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_block_directory_free(
+	          &block_directory,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libcdata_array_empty(
+	          entries_array,
+	          (int (*)(intptr_t **, libcerror_error_t **)) &libfsxfs_directory_entry_free,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+#if defined( HAVE_FSXFS_TEST_MEMORY )
+
+	for( failure_type = 0;
+	     failure_type < FSXFS_TEST_NUMBER_OF_MEMORY_FUNCTIONS;
+	     failure_type++ )
+	{
+		attempts_before_fail = fsxfs_test_memory_get_attempts_before_fail(
+		                        failure_type );
+
+		for( test_number = 0;
+		     test_number < 64;
+		     test_number++ )
+		{
+			result = libfsxfs_block_directory_initialize(
+			          &block_directory,
+			          88,
+			          &error );
+
+			FSXFS_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+
+			*attempts_before_fail = test_number;
+
+			result = libfsxfs_block_directory_read_data(
+			          block_directory,
+			          io_handle,
+			          data,
+			          88,
+			          entries_array,
+			          &error );
+
+			if( *attempts_before_fail != -1 )
+			{
+				*attempts_before_fail = -1;
+
+				test_number = 64;
+
+				FSXFS_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 1 );
+			}
+			else
+			{
+				FSXFS_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 -1 );
+
+				libcerror_error_free(
+				 &error );
+			}
+			result = libfsxfs_block_directory_free(
+			          &block_directory,
+			          &error );
+
+			FSXFS_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+
+			result = libcdata_array_empty(
+			          entries_array,
+			          (int (*)(intptr_t **, libcerror_error_t **)) &libfsxfs_directory_entry_free,
+			          &error );
+
+			FSXFS_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+		}
+	}
+#endif /* defined( HAVE_FSXFS_TEST_MEMORY ) */
+
+	/* The number of entries in the footer exceeds the data
+	 */
+	data[ 80 ] = 0xff;
+
+	result = libfsxfs_block_directory_initialize(
+	          &block_directory,
+	          88,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_block_directory_read_data(
+	          block_directory,
+	          io_handle,
+	          data,
+	          88,
+	          entries_array,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_block_directory_free(
+	          &block_directory,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	data[ 80 ] = 0;
+
+	/* The signature is not supported
+	 */
+	data[ 0 ] = 0;
+
+	result = libfsxfs_block_directory_initialize(
+	          &block_directory,
+	          64,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_block_directory_read_data(
+	          block_directory,
+	          io_handle,
+	          data,
+	          64,
+	          entries_array,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_block_directory_free(
+	          &block_directory,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* The block cannot be read completely or has an unsupported signature
+	 */
+	result = fsxfs_test_open_file_io_handle(
+	          &file_io_handle,
+	          data,
+	          96,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_block_directory_initialize(
+	          &block_directory,
+	          64,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_block_directory_read_file_io_handle(
+	          block_directory,
+	          io_handle,
+	          file_io_handle,
+	          64,
+	          entries_array,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_block_directory_free(
+	          &block_directory,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_block_directory_initialize(
+	          &block_directory,
+	          64,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_block_directory_read_file_io_handle(
+	          block_directory,
+	          io_handle,
+	          file_io_handle,
+	          0,
+	          entries_array,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_block_directory_free(
+	          &block_directory,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = fsxfs_test_close_file_io_handle(
+	          &file_io_handle,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+#if defined( HAVE_FSXFS_TEST_MEMORY )
+
+	for( test_number = 0;
+	     test_number < 2;
+	     test_number++ )
+	{
+		fsxfs_test_malloc_attempts_before_fail = test_number;
+
+		result = libfsxfs_block_directory_initialize(
+		          &block_directory,
+		          64,
+		          &error );
+
+		if( fsxfs_test_malloc_attempts_before_fail != -1 )
+		{
+			fsxfs_test_malloc_attempts_before_fail = -1;
+
+			libfsxfs_block_directory_free(
+			 &block_directory,
+			 NULL );
+		}
+		else
+		{
+			FSXFS_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			FSXFS_TEST_ASSERT_IS_NULL(
+			 "block_directory",
+			 block_directory );
+
+			libcerror_error_free(
+			 &error );
+		}
+	}
+#endif /* defined( HAVE_FSXFS_TEST_MEMORY ) */
+
+	result = libcdata_array_free(
+	          &entries_array,
+	          (int (*)(intptr_t **, libcerror_error_t **)) &libfsxfs_directory_entry_free,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsxfs_io_handle_free(
+	          &io_handle,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( block_directory != NULL )
+	{
+		libfsxfs_block_directory_free(
+		 &block_directory,
+		 NULL );
+	}
+	if( entries_array != NULL )
+	{
+		libcdata_array_free(
+		 &entries_array,
+		 (int (*)(intptr_t **, libcerror_error_t **)) &libfsxfs_directory_entry_free,
+		 NULL );
+	}
+	if( io_handle != NULL )
+	{
+		libfsxfs_io_handle_free(
+		 &io_handle,
+		 NULL );
+	}
+	if( file_io_handle != NULL )
+	{
+		libbfio_handle_free(
+		 &file_io_handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( __GNUC__ ) && !defined( LIBFSXFS_DLL_IMPORT ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -1077,6 +1921,14 @@ int main(
 	FSXFS_TEST_RUN(
 	 "libfsxfs_block_directory_read_file_io_handle",
 	 fsxfs_test_block_directory_read_file_io_handle );
+
+	FSXFS_TEST_RUN(
+	 "libfsxfs_block_directory_entry_bounds",
+	 fsxfs_test_block_directory_entry_bounds );
+
+	FSXFS_TEST_RUN(
+	 "libfsxfs_block_directory_version3",
+	 fsxfs_test_block_directory_version3 );
 
 #endif /* defined( __GNUC__ ) && !defined( LIBFSXFS_DLL_IMPORT ) */
 

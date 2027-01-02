@@ -59,6 +59,18 @@ extern int fsxfs_test_memset_attempts_before_fail;
 
 extern int fsxfs_test_realloc_attempts_before_fail;
 
+/* The number of memory functions that can be tested
+ * memcpy and memset can be optimized by the compiler
+ */
+#if defined( OPTIMIZATION_DISABLED )
+#define FSXFS_TEST_NUMBER_OF_MEMORY_FUNCTIONS	4
+#else
+#define FSXFS_TEST_NUMBER_OF_MEMORY_FUNCTIONS	2
+#endif
+
+int *fsxfs_test_memory_get_attempts_before_fail(
+      int function_index );
+
 #endif /* defined( HAVE_FSXFS_TEST_MEMORY ) */
 
 #if defined( __cplusplus )

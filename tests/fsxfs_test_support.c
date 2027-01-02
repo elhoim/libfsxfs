@@ -714,6 +714,74 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the libfsxfs_check_volume_signature function with a file that cannot be read
+ * Returns 1 if successful or 0 if not
+ */
+int fsxfs_test_check_volume_signature_failures(
+     void )
+{
+	libcerror_error_t *error = NULL;
+	int result               = 0;
+
+#if defined( HAVE_FSXFS_TEST_MEMORY )
+	int test_number          = 0;
+#endif
+
+	/* The file does not exist
+	 */
+	result = libfsxfs_check_volume_signature(
+	          "tmp_fsxfs_test_support.missing",
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+#if defined( HAVE_FSXFS_TEST_MEMORY )
+
+	/* The allocations of the file IO handle and its name fail
+	 */
+	for( test_number = 0;
+	     test_number < 8;
+	     test_number++ )
+	{
+		fsxfs_test_malloc_attempts_before_fail = test_number;
+
+		result = libfsxfs_check_volume_signature(
+		          "tmp_fsxfs_test_support.missing",
+		          &error );
+
+		fsxfs_test_malloc_attempts_before_fail = -1;
+
+		FSXFS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		libcerror_error_free(
+		 &error );
+	}
+#endif /* defined( HAVE_FSXFS_TEST_MEMORY ) */
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	return( 0 );
+}
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -850,6 +918,10 @@ int main(
 		 "tmp_fsxfs_test_support.xfs" );
 #endif
 	}
+	FSXFS_TEST_RUN(
+	 "libfsxfs_check_volume_signature_failures",
+	 fsxfs_test_check_volume_signature_failures );
+
 	return( EXIT_SUCCESS );
 
 on_error:

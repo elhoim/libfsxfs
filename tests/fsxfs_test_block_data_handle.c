@@ -207,6 +207,76 @@ on_error:
 
 #endif /* defined( __GNUC__ ) && !defined( LIBFSXFS_DLL_IMPORT ) */
 
+#if defined( __GNUC__ ) && !defined( LIBFSXFS_DLL_IMPORT )
+
+/* Tests the libfsxfs_block_data_handle segment functions with invalid values
+ * Returns 1 if successful or 0 if not
+ */
+int fsxfs_test_block_data_handle_segment_errors(
+     void )
+{
+	uint8_t segment_data[ 16 ];
+
+	libcerror_error_t *error = NULL;
+	off64_t offset           = 0;
+	ssize_t read_count       = 0;
+
+	read_count = libfsxfs_block_data_handle_read_segment_data(
+	              NULL,
+	              NULL,
+	              0,
+	              0,
+	              segment_data,
+	              (size_t) SSIZE_MAX + 1,
+	              0,
+	              0,
+	              &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_SSIZE(
+	 "read_count",
+	 read_count,
+	 (ssize_t) -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	offset = libfsxfs_block_data_handle_seek_segment_offset(
+	              NULL,
+	              NULL,
+	              0,
+	              0,
+	              0,
+	              &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT64(
+	 "offset",
+	 offset,
+	 (int64_t) -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	return( 0 );
+}
+
+#endif /* defined( __GNUC__ ) && !defined( LIBFSXFS_DLL_IMPORT ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -227,6 +297,10 @@ int main(
 	FSXFS_TEST_RUN(
 	 "libfsxfs_block_data_handle_read_and_seek",
 	 fsxfs_test_block_data_handle_read_and_seek );
+
+	FSXFS_TEST_RUN(
+	 "libfsxfs_block_data_handle_segment_errors",
+	 fsxfs_test_block_data_handle_segment_errors );
 
 #endif /* defined( __GNUC__ ) && !defined( LIBFSXFS_DLL_IMPORT ) */
 

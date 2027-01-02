@@ -654,6 +654,96 @@ on_error:
 
 #endif /* defined( __GNUC__ ) && !defined( LIBFSXFS_DLL_IMPORT ) */
 
+#if defined( __GNUC__ ) && !defined( LIBFSXFS_DLL_IMPORT )
+
+/* Tests the libfsxfs_directory_entry name size functions with an invalid name
+ * Returns 1 if successful or 0 if not
+ */
+int fsxfs_test_directory_entry_invalid_name(
+     void )
+{
+	libcerror_error_t *error                    = NULL;
+	libfsxfs_directory_entry_t *directory_entry = NULL;
+	size_t name_size                            = 0;
+	int result                                  = 0;
+
+	result = libfsxfs_directory_entry_initialize(
+	          &directory_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* The name is not a valid UTF-8 stream
+	 */
+	directory_entry->name[ 0 ] = 0xff;
+	directory_entry->name[ 1 ] = 0xfe;
+	directory_entry->name_size = 2;
+
+	result = libfsxfs_directory_entry_get_utf8_name_size(
+	          directory_entry,
+	          &name_size,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_directory_entry_get_utf16_name_size(
+	          directory_entry,
+	          &name_size,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_directory_entry_free(
+	          &directory_entry,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( directory_entry != NULL )
+	{
+		libfsxfs_directory_entry_free(
+		 &directory_entry,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( __GNUC__ ) && !defined( LIBFSXFS_DLL_IMPORT ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -682,6 +772,10 @@ int main(
 	FSXFS_TEST_RUN(
 	 "libfsxfs_directory_entry_clone_and_getters",
 	 fsxfs_test_directory_entry_clone_and_getters );
+
+	FSXFS_TEST_RUN(
+	 "libfsxfs_directory_entry_invalid_name",
+	 fsxfs_test_directory_entry_invalid_name );
 
 #endif /* defined( __GNUC__ ) && !defined( LIBFSXFS_DLL_IMPORT ) */
 

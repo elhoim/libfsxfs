@@ -987,6 +987,363 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the mount_path_string functions with escaped characters and invalid values
+ * Returns 1 if successful or 0 if not
+ */
+int fsxfs_test_tools_mount_path_string_escaped_characters(
+     void )
+{
+#if !defined( HAVE_WIDE_SYSTEM_CHARACTER ) && !defined( WINAPI ) && !defined( __MINGW32__ )
+	/* U+e000, U+f8ff, U+fdd0, U+fffe, U+f0000, U+ffffd, U+100000 and U+10fffd
+	 */
+	const char *names[ 8 ] = {
+		"/\xee\x80\x80", "/\xef\xa3\xbf", "/\xef\xb7\x90", "/\xef\xbf\xbe",
+		"/\xf3\xb0\x80\x80", "/\xf3\xbf\xbf\xbd", "/\xf4\x80\x80\x80", "/\xf4\x8f\xbf\xbd" };
+
+	const char *escaped_names[ 8 ] = {
+		"/\\U0000e000", "/\\U0000f8ff", "/\\U0000fdd0", "/\\U0000fffe",
+		"/\\U000f0000", "/\\U000ffffd", "/\\U00100000", "/\\U0010fffd" };
+
+	size_t name_length                    = 0;
+	int test_number                       = 0;
+#endif
+	libcerror_error_t *error              = NULL;
+	system_character_t *file_entry_path   = NULL;
+	system_character_t *path              = NULL;
+	size_t file_entry_path_size           = 0;
+	size_t path_size                      = 0;
+	int result                            = 0;
+
+	result = mount_path_string_copy_from_file_entry_path(
+	          &path,
+	          &path_size,
+	          _SYSTEM_STRING( "/a" ),
+	          (size_t) SSIZE_MAX - 1,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+#if !defined( HAVE_WIDE_SYSTEM_CHARACTER ) && !defined( WINAPI ) && !defined( __MINGW32__ )
+
+	/* The escaped values are not valid
+	 */
+	result = mount_path_string_copy_to_file_entry_path(
+	          _SYSTEM_STRING( "/\\U0000" ),
+	          7,
+	          &file_entry_path,
+	          &file_entry_path_size,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	FSXFS_TEST_ASSERT_IS_NULL(
+	 "file_entry_path",
+	 file_entry_path );
+
+	result = mount_path_string_copy_to_file_entry_path(
+	          _SYSTEM_STRING( "/\\U0000zzzz" ),
+	          11,
+	          &file_entry_path,
+	          &file_entry_path_size,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	FSXFS_TEST_ASSERT_IS_NULL(
+	 "file_entry_path",
+	 file_entry_path );
+
+	result = mount_path_string_copy_to_file_entry_path(
+	          _SYSTEM_STRING( "/\\U00000041" ),
+	          11,
+	          &file_entry_path,
+	          &file_entry_path_size,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	FSXFS_TEST_ASSERT_IS_NULL(
+	 "file_entry_path",
+	 file_entry_path );
+
+	/* The unprintable characters are escaped and converted back
+	 */
+	for( test_number = 0;
+	     test_number < 8;
+	     test_number++ )
+	{
+		/* Copy from the name without the leading separator
+		 */
+		name_length = narrow_string_length(
+		               names[ test_number ] );
+
+		result = mount_path_string_copy_from_file_entry_path(
+		          &path,
+		          &path_size,
+		          &( names[ test_number ][ 1 ] ),
+		          name_length - 1,
+		          &error );
+
+		FSXFS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = narrow_string_compare(
+		          path,
+		          &( escaped_names[ test_number ][ 1 ] ),
+		          narrow_string_length(
+		           escaped_names[ test_number ] ) );
+
+		FSXFS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 0 );
+
+		result = mount_path_string_copy_to_file_entry_path(
+		          escaped_names[ test_number ],
+		          narrow_string_length(
+		           escaped_names[ test_number ] ),
+		          &file_entry_path,
+		          &file_entry_path_size,
+		          &error );
+
+		FSXFS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = narrow_string_compare(
+		          file_entry_path,
+		          names[ test_number ],
+		          name_length + 1 );
+
+		FSXFS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 0 );
+
+		memory_free(
+		 path );
+
+		path = NULL;
+
+		memory_free(
+		 file_entry_path );
+
+		file_entry_path = NULL;
+	}
+	/* The file entry path is not valid UTF-8
+	 */
+	result = mount_path_string_copy_from_file_entry_path(
+	          &path,
+	          &path_size,
+	          "\xff",
+	          1,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NULL(
+	 "path",
+	 path );
+
+	libcerror_error_free(
+	 &error );
+
+#endif /* !defined( HAVE_WIDE_SYSTEM_CHARACTER ) && !defined( WINAPI ) && !defined( __MINGW32__ ) */
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( path != NULL )
+	{
+		memory_free(
+		 path );
+	}
+	if( file_entry_path != NULL )
+	{
+		memory_free(
+		 file_entry_path );
+	}
+	return( 0 );
+}
+
+/* Tests the mount_path_string functions with escaped separators and invalid strings
+ * Returns 1 if successful or 0 if not
+ */
+int fsxfs_test_tools_mount_path_string_end_of_string(
+     void )
+{
+#if !defined( HAVE_WIDE_SYSTEM_CHARACTER )
+	system_character_t invalid_path[ 3 ] = { LIBCPATH_SEPARATOR, (system_character_t) 0xff, 0 };
+#endif
+
+	libcerror_error_t *error            = NULL;
+	system_character_t *file_entry_path = NULL;
+	system_character_t *path            = NULL;
+	size_t file_entry_path_size         = 0;
+	size_t path_size                    = 0;
+	int result                          = 0;
+
+#if !defined( WINAPI ) && !defined( __MINGW32__ )
+
+	result = mount_path_string_copy_to_file_entry_path(
+	          _SYSTEM_STRING( "/a\\x2fb" ),
+	          7,
+	          &file_entry_path,
+	          &file_entry_path_size,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = system_string_compare(
+	          file_entry_path,
+	          _SYSTEM_STRING( "/a/b" ),
+	          5 );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	memory_free(
+	 file_entry_path );
+
+	file_entry_path = NULL;
+
+#endif /* !defined( WINAPI ) && !defined( __MINGW32__ ) */
+
+	/* The string ends at the first end-of-string character
+	 */
+	result = mount_path_string_copy_from_file_entry_path(
+	          &path,
+	          &path_size,
+	          _SYSTEM_STRING( "a\0b" ),
+	          3,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = system_string_compare(
+	          path,
+	          _SYSTEM_STRING( "a" ),
+	          2 );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	memory_free(
+	 path );
+
+	path = NULL;
+
+#if !defined( HAVE_WIDE_SYSTEM_CHARACTER )
+
+	/* The path is not valid UTF-8
+	 */
+	result = mount_path_string_copy_to_file_entry_path(
+	          invalid_path,
+	          2,
+	          &file_entry_path,
+	          &file_entry_path_size,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	FSXFS_TEST_ASSERT_IS_NULL(
+	 "file_entry_path",
+	 file_entry_path );
+
+#endif /* !defined( HAVE_WIDE_SYSTEM_CHARACTER ) */
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( path != NULL )
+	{
+		memory_free(
+		 path );
+	}
+	if( file_entry_path != NULL )
+	{
+		memory_free(
+		 file_entry_path );
+	}
+	return( 0 );
+}
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -1013,6 +1370,14 @@ int main(
 	FSXFS_TEST_RUN(
 	 "mount_path_string_copy_to_file_entry_path",
 	 fsxfs_test_tools_mount_path_string_copy_to_file_entry_path )
+
+	FSXFS_TEST_RUN(
+	 "mount_path_string_escaped_characters",
+	 fsxfs_test_tools_mount_path_string_escaped_characters );
+
+	FSXFS_TEST_RUN(
+	 "mount_path_string_end_of_string",
+	 fsxfs_test_tools_mount_path_string_end_of_string );
 
 	return( EXIT_SUCCESS );
 

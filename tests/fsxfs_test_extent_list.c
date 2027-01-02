@@ -32,6 +32,7 @@
 #include "fsxfs_test_libcdata.h"
 #include "fsxfs_test_libcerror.h"
 #include "fsxfs_test_libfsxfs.h"
+#include "fsxfs_test_memory.h"
 #include "fsxfs_test_macros.h"
 #include "fsxfs_test_unused.h"
 
@@ -295,6 +296,447 @@ on_error:
 
 #endif /* defined( __GNUC__ ) && !defined( LIBFSXFS_DLL_IMPORT ) */
 
+#if defined( __GNUC__ ) && !defined( LIBFSXFS_DLL_IMPORT )
+
+/* Tests the libfsxfs_extent_list_read_data function with invalid values and failing memory functions
+ * Returns 1 if successful or 0 if not
+ */
+int fsxfs_test_extent_list_read_data_failures(
+     void )
+{
+	/* Extent 1: logical block 1, physical block 10, 1 block
+	 * Extent 2: logical block 4, physical block 20, 1 block
+	 */
+	uint8_t data[ 32 ] = {
+		0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x40, 0x00, 0x01,
+		0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0x80, 0x00, 0x01 };
+
+	libcdata_array_t *extents_array = NULL;
+	libcerror_error_t *error        = NULL;
+	int result                      = 0;
+
+#if defined( HAVE_FSXFS_TEST_MEMORY )
+	int *attempts_before_fail       = NULL;
+	int failure_type                = 0;
+	int test_number                 = 0;
+#endif
+
+	result = libcdata_array_initialize(
+	          &extents_array,
+	          0,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test error cases
+	 */
+	result = libfsxfs_extent_list_read_data(
+	          extents_array,
+	          8,
+	          2,
+	          NULL,
+	          32,
+	          1,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_extent_list_read_data(
+	          extents_array,
+	          8,
+	          2,
+	          data,
+	          0,
+	          1,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_extent_list_read_data(
+	          extents_array,
+	          8,
+	          2,
+	          data,
+	          (size_t) SSIZE_MAX + 1,
+	          1,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_extent_list_read_data(
+	          extents_array,
+	          8,
+	          3,
+	          data,
+	          32,
+	          1,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+#if defined( HAVE_FSXFS_TEST_MEMORY )
+
+	/* The extents are not contiguous so that sparse extents are added
+	 */
+	for( failure_type = 0;
+	     failure_type < FSXFS_TEST_NUMBER_OF_MEMORY_FUNCTIONS;
+	     failure_type++ )
+	{
+		attempts_before_fail = fsxfs_test_memory_get_attempts_before_fail(
+		                        failure_type );
+
+		for( test_number = 0;
+		     test_number < 64;
+		     test_number++ )
+		{
+			*attempts_before_fail = test_number;
+
+			result = libfsxfs_extent_list_read_data(
+			          extents_array,
+			          8,
+			          2,
+			          data,
+			          32,
+			          1,
+			          &error );
+
+			if( *attempts_before_fail != -1 )
+			{
+				*attempts_before_fail = -1;
+
+				test_number = 64;
+
+				FSXFS_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 1 );
+			}
+			else
+			{
+				FSXFS_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 -1 );
+
+				libcerror_error_free(
+				 &error );
+			}
+			result = libcdata_array_empty(
+			          extents_array,
+			          (int (*)(intptr_t **, libcerror_error_t **)) &libfsxfs_extent_free,
+			          &error );
+
+			FSXFS_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+		}
+	}
+#endif /* defined( HAVE_FSXFS_TEST_MEMORY ) */
+
+	result = libcdata_array_free(
+	          &extents_array,
+	          (int (*)(intptr_t **, libcerror_error_t **)) &libfsxfs_extent_free,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( extents_array != NULL )
+	{
+		libcdata_array_free(
+		 &extents_array,
+		 (int (*)(intptr_t **, libcerror_error_t **)) &libfsxfs_extent_free,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( __GNUC__ ) && !defined( LIBFSXFS_DLL_IMPORT ) */
+
+#if defined( __GNUC__ ) && !defined( LIBFSXFS_DLL_IMPORT )
+
+/* Tests the libfsxfs_extent_list_read_data function without an extents array
+ * Returns 1 if successful or 0 if not
+ */
+int fsxfs_test_extent_list_read_data_missing_array(
+     void )
+{
+	uint8_t data[ 16 ] = {
+		0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1 };
+
+	libcerror_error_t *error = NULL;
+	int result               = 0;
+
+	/* The extents array is missing
+	 */
+	result = libfsxfs_extent_list_read_data(
+	          NULL,
+	          8,
+	          1,
+	          data,
+	          16,
+	          0,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	return( 0 );
+}
+
+#endif /* defined( __GNUC__ ) && !defined( LIBFSXFS_DLL_IMPORT ) */
+
+#if defined( __GNUC__ ) && !defined( LIBFSXFS_DLL_IMPORT )
+
+/* Tests the libfsxfs_extent_list_read_data function with more extents than fit in the initial array
+ * Returns 1 if successful or 0 if not
+ */
+int fsxfs_test_extent_list_read_data_many(
+     void )
+{
+	uint8_t data[ 512 ];
+
+	libcdata_array_t *extents_array = NULL;
+	libcerror_error_t *error        = NULL;
+	int extent_index                = 0;
+	int number_of_entries           = 0;
+	int result                      = 0;
+
+#if defined( HAVE_FSXFS_TEST_MEMORY )
+	int *attempts_before_fail       = NULL;
+	int failure_type                = 0;
+	int test_number                 = 0;
+#endif
+
+	result = libcdata_array_initialize(
+	          &extents_array,
+	          0,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* 32 extents of 1 block with a hole before every one of them, so that the
+	 * extents array has to grow
+	 */
+	memory_set(
+	 data,
+	 0,
+	 512 );
+
+	for( extent_index = 0;
+	     extent_index < 32;
+	     extent_index++ )
+	{
+		byte_stream_copy_from_uint64_big_endian(
+		 &( data[ extent_index * 16 ] ),
+		 (uint64_t) ( ( 2 * extent_index ) + 1 ) << 9 );
+
+		byte_stream_copy_from_uint64_big_endian(
+		 &( data[ ( extent_index * 16 ) + 8 ] ),
+		 ( (uint64_t) ( extent_index + 1 ) << 21 ) | 1 );
+	}
+
+	result = libfsxfs_extent_list_read_data(
+	          extents_array,
+	          64,
+	          32,
+	          data,
+	          512,
+	          1,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libcdata_array_get_number_of_entries(
+	          extents_array,
+	          &number_of_entries,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "number_of_entries",
+	 number_of_entries,
+	 64 );
+
+	result = libcdata_array_free(
+	          &extents_array,
+	          (int (*)(intptr_t **, libcerror_error_t **)) &libfsxfs_extent_free,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+#if defined( HAVE_FSXFS_TEST_MEMORY )
+
+	for( failure_type = 0;
+	     failure_type < FSXFS_TEST_NUMBER_OF_MEMORY_FUNCTIONS;
+	     failure_type++ )
+	{
+		attempts_before_fail = fsxfs_test_memory_get_attempts_before_fail(
+		                        failure_type );
+
+		for( test_number = 0;
+		     test_number < 512;
+		     test_number++ )
+		{
+			result = libcdata_array_initialize(
+			          &extents_array,
+			          0,
+			          &error );
+
+			FSXFS_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+
+			*attempts_before_fail = test_number;
+
+			result = libfsxfs_extent_list_read_data(
+			          extents_array,
+			          64,
+			          32,
+			          data,
+			          512,
+			          1,
+			          &error );
+
+			if( *attempts_before_fail != -1 )
+			{
+				*attempts_before_fail = -1;
+
+				test_number = 512;
+
+				FSXFS_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 1 );
+			}
+			else
+			{
+				FSXFS_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 -1 );
+
+				libcerror_error_free(
+				 &error );
+			}
+			result = libcdata_array_free(
+			          &extents_array,
+			          (int (*)(intptr_t **, libcerror_error_t **)) &libfsxfs_extent_free,
+			          &error );
+
+			FSXFS_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+		}
+	}
+#endif /* defined( HAVE_FSXFS_TEST_MEMORY ) */
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( extents_array != NULL )
+	{
+		libcdata_array_free(
+		 &extents_array,
+		 (int (*)(intptr_t **, libcerror_error_t **)) &libfsxfs_extent_free,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( __GNUC__ ) && !defined( LIBFSXFS_DLL_IMPORT ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -315,6 +757,18 @@ int main(
 	FSXFS_TEST_RUN(
 	 "libfsxfs_extent_list_read_data",
 	 fsxfs_test_extent_list_read_data );
+
+	FSXFS_TEST_RUN(
+	 "libfsxfs_extent_list_read_data_failures",
+	 fsxfs_test_extent_list_read_data_failures );
+
+	FSXFS_TEST_RUN(
+	 "libfsxfs_extent_list_read_data_missing_array",
+	 fsxfs_test_extent_list_read_data_missing_array );
+
+	FSXFS_TEST_RUN(
+	 "libfsxfs_extent_list_read_data_many",
+	 fsxfs_test_extent_list_read_data_many );
 
 #endif /* defined( __GNUC__ ) && !defined( LIBFSXFS_DLL_IMPORT ) */
 

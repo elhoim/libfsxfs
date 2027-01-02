@@ -176,11 +176,23 @@
 			UniqueIdentifier="{4FC737F1-C7A5-4376-A066-2A32D752A2FF}"
 			>
 			<File
+				RelativePath="..\..\tests\fsxfs_test_data.c"
+				>
+			</File>
+			<File
 				RelativePath="..\..\tests\fsxfs_test_file_entry.c"
 				>
 			</File>
 			<File
+				RelativePath="..\..\tests\fsxfs_test_functions.c"
+				>
+			</File>
+			<File
 				RelativePath="..\..\tests\fsxfs_test_memory.c"
+				>
+			</File>
+			<File
+				RelativePath="..\..\tests\fsxfs_test_rwlock.c"
 				>
 			</File>
 		</Filter>
@@ -189,6 +201,22 @@
 			Filter="h;hpp;hxx;hm;inl;inc;xsd"
 			UniqueIdentifier="{93995380-89BD-4b04-88EB-625FBE52EBFB}"
 			>
+			<File
+				RelativePath="..\..\tests\fsxfs_test_data.h"
+				>
+			</File>
+			<File
+				RelativePath="..\..\tests\fsxfs_test_functions.h"
+				>
+			</File>
+			<File
+				RelativePath="..\..\tests\fsxfs_test_libbfio.h"
+				>
+			</File>
+			<File
+				RelativePath="..\..\tests\fsxfs_test_libcdata.h"
+				>
+			</File>
 			<File
 				RelativePath="..\..\tests\fsxfs_test_libcerror.h"
 				>
@@ -203,6 +231,10 @@
 			</File>
 			<File
 				RelativePath="..\..\tests\fsxfs_test_memory.h"
+				>
+			</File>
+			<File
+				RelativePath="..\..\tests\fsxfs_test_rwlock.h"
 				>
 			</File>
 			<File

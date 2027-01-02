@@ -599,6 +599,85 @@ on_error:
 
 #endif /* !defined( HAVE_GETOPT ) */
 
+/* Tests the fsxfstools_getopt_usage_fprint function with arguments that wrap
+ * Returns 1 if successful or 0 if not
+ */
+int fsxfs_test_tools_getopt_usage_wrap(
+     void )
+{
+	/* A positional argument that does not fit on one line
+	 */
+	fsxfstools_option_t options[ 1 ] = {
+		{ 0, "a_positional_argument_with_a_name_that_is_longer_than_the_maximum_line_length_of_80_characters", "Long" } };
+
+	char buffer[ 1024 ];
+
+	FILE *file_stream        = NULL;
+	size_t read_count        = 0;
+
+	file_stream = file_stream_open(
+	               "tmp_fsxfs_test_tools_getopt_wrap.log",
+	               FILE_STREAM_OPEN_WRITE );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "file_stream",
+	 file_stream );
+
+	fsxfstools_getopt_usage_fprint(
+	 file_stream,
+	 "fsxfsinfo",
+	 "Test description.",
+	 options,
+	 1 );
+
+	file_stream_close(
+	 file_stream );
+
+	file_stream = file_stream_open(
+	               "tmp_fsxfs_test_tools_getopt_wrap.log",
+	               FILE_STREAM_OPEN_READ );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "file_stream",
+	 file_stream );
+
+	read_count = file_stream_read(
+	              file_stream,
+	              buffer,
+	              1023 );
+
+	file_stream_close(
+	 file_stream );
+
+	file_stream = NULL;
+
+	buffer[ read_count ] = 0;
+
+	/* The argument is printed on a new line
+	 */
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "buffer",
+	 strstr(
+	  buffer,
+	  "Usage: fsxfsinfo\n                 a_positional_argument_with_a_name_that_is_longer_than_the_maximum_line_length_of_80_characters\n" ) );
+
+	remove(
+	 "tmp_fsxfs_test_tools_getopt_wrap.log" );
+
+	return( 1 );
+
+on_error:
+	if( file_stream != NULL )
+	{
+		file_stream_close(
+		 file_stream );
+	}
+	remove(
+	 "tmp_fsxfs_test_tools_getopt_wrap.log" );
+
+	return( 0 );
+}
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -633,6 +712,10 @@ int main(
 	 fsxfs_test_tools_getopt );
 
 #endif /* !defined( HAVE_GETOPT ) */
+
+	FSXFS_TEST_RUN(
+	 "fsxfstools_getopt_usage_wrap",
+	 fsxfs_test_tools_getopt_usage_wrap );
 
 	return( EXIT_SUCCESS );
 

@@ -1460,6 +1460,177 @@ on_error:
 
 #endif /* defined( __GNUC__ ) && !defined( LIBFSXFS_DLL_IMPORT ) */
 
+#if defined( __GNUC__ ) && !defined( LIBFSXFS_DLL_IMPORT )
+
+/* Tests the libfsxfs_superblock_read_data function with too many relative inode number bits
+ * Returns 1 if successful or 0 if not
+ */
+int fsxfs_test_superblock_relative_inode_bits(
+     void )
+{
+	uint8_t data[ 512 ];
+
+	libcerror_error_t *error          = NULL;
+	libfsxfs_superblock_t *superblock = NULL;
+	int result                        = 0;
+
+	result = libfsxfs_superblock_initialize(
+	          &superblock,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	memory_copy(
+	 data,
+	 fsxfs_test_superblock_data1,
+	 512 );
+
+	/* The number of relative block number bits is 30 and the number of inodes
+	 * per block log2 is 2, so that the number of relative inode number bits is 32
+	 */
+	byte_stream_copy_from_uint32_big_endian(
+	 &( data[ 84 ] ),
+	 0x40000000UL );
+
+	data[ 124 ] = 30;
+
+	/* inode size = 1024, number of inodes per block = 4 and its log2 = 2
+	 */
+	byte_stream_copy_from_uint16_big_endian(
+	 &( data[ 104 ] ),
+	 1024 );
+
+	byte_stream_copy_from_uint16_big_endian(
+	 &( data[ 106 ] ),
+	 4 );
+
+	data[ 122 ] = 10;
+	data[ 123 ] = 2;
+
+	result = libfsxfs_superblock_read_data(
+	          superblock,
+	          data,
+	          512,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSXFS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsxfs_superblock_free(
+	          &superblock,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( superblock != NULL )
+	{
+		libfsxfs_superblock_free(
+		 &superblock,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( __GNUC__ ) && !defined( LIBFSXFS_DLL_IMPORT ) */
+
+#if defined( __GNUC__ ) && !defined( LIBFSXFS_DLL_IMPORT ) && defined( HAVE_FSXFS_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED )
+
+/* Tests the libfsxfs_superblock_read_data function with a failing memory copy
+ * Returns 1 if successful or 0 if not
+ */
+int fsxfs_test_superblock_copy_failure(
+     void )
+{
+	libcerror_error_t *error          = NULL;
+	libfsxfs_superblock_t *superblock = NULL;
+	int result                        = 0;
+
+	result = libfsxfs_superblock_initialize(
+	          &superblock,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	fsxfs_test_memcpy_attempts_before_fail = 0;
+
+	result = libfsxfs_superblock_read_data(
+	          superblock,
+	          fsxfs_test_superblock_data1,
+	          512,
+	          &error );
+
+	if( fsxfs_test_memcpy_attempts_before_fail != -1 )
+	{
+		fsxfs_test_memcpy_attempts_before_fail = -1;
+	}
+	else
+	{
+		FSXFS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		FSXFS_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+	result = libfsxfs_superblock_free(
+	          &superblock,
+	          &error );
+
+	FSXFS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( superblock != NULL )
+	{
+		libfsxfs_superblock_free(
+		 &superblock,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( __GNUC__ ) && !defined( LIBFSXFS_DLL_IMPORT ) && defined( HAVE_FSXFS_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -1496,6 +1667,18 @@ int main(
 	FSXFS_TEST_RUN(
 	 "libfsxfs_superblock_read_data_variants",
 	 fsxfs_test_superblock_read_data_variants );
+
+	FSXFS_TEST_RUN(
+	 "libfsxfs_superblock_relative_inode_bits",
+	 fsxfs_test_superblock_relative_inode_bits );
+
+#if defined( HAVE_FSXFS_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED )
+
+	FSXFS_TEST_RUN(
+	 "libfsxfs_superblock_copy_failure",
+	 fsxfs_test_superblock_copy_failure );
+
+#endif /* defined( HAVE_FSXFS_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED ) */
 
 #endif /* defined( __GNUC__ ) && !defined( LIBFSXFS_DLL_IMPORT ) */
 
