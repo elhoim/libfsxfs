@@ -75,6 +75,14 @@ mount_handle_t *fsxfsmount_mount_handle = NULL;
 #define ENODATA ENOATTR
 #endif
 
+/* The separator of the paths passed to the mount functions, which is the same as LIBCPATH_SEPARATOR
+ */
+#if defined( WINAPI ) || defined( __MINGW32__ )
+#define FSXFS_TEST_PATH_SEPARATOR "\\"
+#else
+#define FSXFS_TEST_PATH_SEPARATOR "/"
+#endif
+
 /* The names that were passed to the directory filler function
  */
 char fsxfs_test_tools_mount_fuse_names[ 16 ][ 32 ];
@@ -478,7 +486,7 @@ int fsxfs_test_tools_mount_fuse_filldir(
 
 	result = mount_handle_get_file_entry_by_path(
 	          fsxfsmount_mount_handle,
-	          "/file.txt",
+	          FSXFS_TEST_PATH_SEPARATOR "file.txt",
 	          &file_entry,
 	          &error );
 
@@ -516,10 +524,15 @@ int fsxfs_test_tools_mount_fuse_filldir(
 	 (uint32_t) stat_info.st_mode,
 	 (uint32_t) 0x81a4 );
 
+#if !defined( WINAPI )
+
+	/* With WINAPI the mount file entry provides FILETIME timestamps
+	 */
 	FSXFS_TEST_ASSERT_EQUAL_INT64(
 	 "stat_info.st_mtime",
 	 (int64_t) stat_info.st_mtime,
 	 (int64_t) 1700000100 );
+#endif
 #endif
 
 	/* Without a file entry the stat info is cleared
@@ -742,7 +755,7 @@ int fsxfs_test_tools_mount_fuse_open_read_release(
 	 -EINVAL );
 
 	result = mount_fuse_open(
-	          "/file.txt",
+	          FSXFS_TEST_PATH_SEPARATOR "file.txt",
 	          NULL );
 
 	FSXFS_TEST_ASSERT_EQUAL_INT(
@@ -753,7 +766,7 @@ int fsxfs_test_tools_mount_fuse_open_read_release(
 	file_info.flags = O_WRONLY;
 
 	result = mount_fuse_open(
-	          "/file.txt",
+	          FSXFS_TEST_PATH_SEPARATOR "file.txt",
 	          &file_info );
 
 	FSXFS_TEST_ASSERT_EQUAL_INT(
@@ -764,7 +777,7 @@ int fsxfs_test_tools_mount_fuse_open_read_release(
 	file_info.flags = O_RDONLY;
 
 	result = mount_fuse_open(
-	          "/bogus",
+	          FSXFS_TEST_PATH_SEPARATOR "bogus",
 	          &file_info );
 
 	FSXFS_TEST_ASSERT_EQUAL_INT(
@@ -786,7 +799,7 @@ int fsxfs_test_tools_mount_fuse_open_read_release(
 		fsxfs_test_malloc_attempts_before_fail = test_number;
 
 		result = mount_fuse_open(
-		          "/subdir",
+		          FSXFS_TEST_PATH_SEPARATOR "subdir",
 		          &file_info );
 
 		if( fsxfs_test_malloc_attempts_before_fail != -1 )
@@ -796,7 +809,7 @@ int fsxfs_test_tools_mount_fuse_open_read_release(
 			if( file_info.fh != 0 )
 			{
 				mount_fuse_release(
-				 "/subdir",
+				 FSXFS_TEST_PATH_SEPARATOR "subdir",
 				 &file_info );
 			}
 		}
@@ -818,7 +831,7 @@ int fsxfs_test_tools_mount_fuse_open_read_release(
 	/* Test open
 	 */
 	result = mount_fuse_open(
-	          "/file.txt",
+	          FSXFS_TEST_PATH_SEPARATOR "file.txt",
 	          &file_info );
 
 	FSXFS_TEST_ASSERT_EQUAL_INT(
@@ -834,7 +847,7 @@ int fsxfs_test_tools_mount_fuse_open_read_release(
 	/* The file handle is already set
 	 */
 	result = mount_fuse_open(
-	          "/file.txt",
+	          FSXFS_TEST_PATH_SEPARATOR "file.txt",
 	          &file_info );
 
 	FSXFS_TEST_ASSERT_EQUAL_INT(
@@ -845,7 +858,7 @@ int fsxfs_test_tools_mount_fuse_open_read_release(
 	/* Test read
 	 */
 	result = mount_fuse_read(
-	          "/file.txt",
+	          FSXFS_TEST_PATH_SEPARATOR "file.txt",
 	          buffer,
 	          32,
 	          0,
@@ -867,7 +880,7 @@ int fsxfs_test_tools_mount_fuse_open_read_release(
 	 0 );
 
 	result = mount_fuse_read(
-	          "/file.txt",
+	          FSXFS_TEST_PATH_SEPARATOR "file.txt",
 	          buffer,
 	          5,
 	          7,
@@ -903,7 +916,7 @@ int fsxfs_test_tools_mount_fuse_open_read_release(
 	 -EINVAL );
 
 	result = mount_fuse_read(
-	          "/file.txt",
+	          FSXFS_TEST_PATH_SEPARATOR "file.txt",
 	          buffer,
 	          (size_t) INT_MAX + 1,
 	          0,
@@ -915,7 +928,7 @@ int fsxfs_test_tools_mount_fuse_open_read_release(
 	 -EINVAL );
 
 	result = mount_fuse_read(
-	          "/file.txt",
+	          FSXFS_TEST_PATH_SEPARATOR "file.txt",
 	          buffer,
 	          32,
 	          0,
@@ -927,7 +940,7 @@ int fsxfs_test_tools_mount_fuse_open_read_release(
 	 -EINVAL );
 
 	result = mount_fuse_read(
-	          "/file.txt",
+	          FSXFS_TEST_PATH_SEPARATOR "file.txt",
 	          buffer,
 	          32,
 	          -1,
@@ -950,7 +963,7 @@ int fsxfs_test_tools_mount_fuse_open_read_release(
 	 -EINVAL );
 
 	result = mount_fuse_release(
-	          "/file.txt",
+	          FSXFS_TEST_PATH_SEPARATOR "file.txt",
 	          NULL );
 
 	FSXFS_TEST_ASSERT_EQUAL_INT(
@@ -959,7 +972,7 @@ int fsxfs_test_tools_mount_fuse_open_read_release(
 	 -EINVAL );
 
 	result = mount_fuse_release(
-	          "/file.txt",
+	          FSXFS_TEST_PATH_SEPARATOR "file.txt",
 	          &file_info );
 
 	FSXFS_TEST_ASSERT_EQUAL_INT(
@@ -975,7 +988,7 @@ int fsxfs_test_tools_mount_fuse_open_read_release(
 	/* Release and read without a file handle
 	 */
 	result = mount_fuse_release(
-	          "/file.txt",
+	          FSXFS_TEST_PATH_SEPARATOR "file.txt",
 	          &file_info );
 
 	FSXFS_TEST_ASSERT_EQUAL_INT(
@@ -984,7 +997,7 @@ int fsxfs_test_tools_mount_fuse_open_read_release(
 	 0 );
 
 	result = mount_fuse_read(
-	          "/file.txt",
+	          FSXFS_TEST_PATH_SEPARATOR "file.txt",
 	          buffer,
 	          32,
 	          0,
@@ -1015,7 +1028,7 @@ on_error:
 	if( file_info.fh != 0 )
 	{
 		mount_fuse_release(
-		 "/file.txt",
+		 FSXFS_TEST_PATH_SEPARATOR "file.txt",
 		 &file_info );
 	}
 	fsxfs_test_tools_mount_fuse_clean_up(
@@ -1054,7 +1067,7 @@ int fsxfs_test_tools_mount_fuse_getattr(
 	/* Test regular cases
 	 */
 	result = FSXFS_TEST_GETATTR(
-	          "/file.txt",
+	          FSXFS_TEST_PATH_SEPARATOR "file.txt",
 	          &stat_info );
 
 	FSXFS_TEST_ASSERT_EQUAL_INT(
@@ -1073,6 +1086,10 @@ int fsxfs_test_tools_mount_fuse_getattr(
 	 (uint32_t) stat_info.st_mode,
 	 (uint32_t) 0x81a4 );
 
+#if !defined( WINAPI )
+
+	/* With WINAPI the mount file entry provides FILETIME timestamps
+	 */
 	FSXFS_TEST_ASSERT_EQUAL_INT64(
 	 "stat_info.st_atime",
 	 (int64_t) stat_info.st_atime,
@@ -1088,6 +1105,7 @@ int fsxfs_test_tools_mount_fuse_getattr(
 	 (int64_t) stat_info.st_mtime,
 	 (int64_t) 1700000100 );
 #endif
+#endif
 
 	/* Test error cases
 	 */
@@ -1101,7 +1119,7 @@ int fsxfs_test_tools_mount_fuse_getattr(
 	 -EINVAL );
 
 	result = FSXFS_TEST_GETATTR(
-	          "/file.txt",
+	          FSXFS_TEST_PATH_SEPARATOR "file.txt",
 	          NULL );
 
 	FSXFS_TEST_ASSERT_EQUAL_INT(
@@ -1110,7 +1128,7 @@ int fsxfs_test_tools_mount_fuse_getattr(
 	 -EINVAL );
 
 	result = FSXFS_TEST_GETATTR(
-	          "/bogus",
+	          FSXFS_TEST_PATH_SEPARATOR "bogus",
 	          &stat_info );
 
 	FSXFS_TEST_ASSERT_EQUAL_INT(
@@ -1122,7 +1140,7 @@ int fsxfs_test_tools_mount_fuse_getattr(
 	fsxfsmount_mount_handle = NULL;
 
 	result = FSXFS_TEST_GETATTR(
-	          "/file.txt",
+	          FSXFS_TEST_PATH_SEPARATOR "file.txt",
 	          &stat_info );
 
 	fsxfsmount_mount_handle = mount_handle;
@@ -1141,7 +1159,7 @@ int fsxfs_test_tools_mount_fuse_getattr(
 		fsxfs_test_malloc_attempts_before_fail = test_number;
 
 		result = FSXFS_TEST_GETATTR(
-		          "/subdir",
+		          FSXFS_TEST_PATH_SEPARATOR "subdir",
 		          &stat_info );
 
 		if( fsxfs_test_malloc_attempts_before_fail != -1 )
@@ -1169,7 +1187,7 @@ int fsxfs_test_tools_mount_fuse_getattr(
 	fsxfs_test_memset_attempts_before_fail = 0;
 
 	result = FSXFS_TEST_GETATTR(
-	          "/file.txt",
+	          FSXFS_TEST_PATH_SEPARATOR "file.txt",
 	          &stat_info );
 
 	if( fsxfs_test_memset_attempts_before_fail != -1 )
@@ -1238,7 +1256,7 @@ int fsxfs_test_tools_mount_fuse_extended_attributes(
 	/* A size of 0 retrieves the required size
 	 */
 	result = FSXFS_TEST_GETXATTR(
-	          "/file.txt",
+	          FSXFS_TEST_PATH_SEPARATOR "file.txt",
 	          "user.test",
 	          NULL,
 	          0 );
@@ -1249,7 +1267,7 @@ int fsxfs_test_tools_mount_fuse_extended_attributes(
 	 5 );
 
 	result = FSXFS_TEST_GETXATTR(
-	          "/file.txt",
+	          FSXFS_TEST_PATH_SEPARATOR "file.txt",
 	          "user.test",
 	          value,
 	          32 );
@@ -1270,7 +1288,7 @@ int fsxfs_test_tools_mount_fuse_extended_attributes(
 	 0 );
 
 	result = FSXFS_TEST_GETXATTR(
-	          "/file.txt",
+	          FSXFS_TEST_PATH_SEPARATOR "file.txt",
 	          "user.bogus",
 	          value,
 	          32 );
@@ -1294,7 +1312,7 @@ int fsxfs_test_tools_mount_fuse_extended_attributes(
 	 -EINVAL );
 
 	result = FSXFS_TEST_GETXATTR(
-	          "/file.txt",
+	          FSXFS_TEST_PATH_SEPARATOR "file.txt",
 	          NULL,
 	          value,
 	          32 );
@@ -1305,7 +1323,7 @@ int fsxfs_test_tools_mount_fuse_extended_attributes(
 	 -EINVAL );
 
 	result = FSXFS_TEST_GETXATTR(
-	          "/file.txt",
+	          FSXFS_TEST_PATH_SEPARATOR "file.txt",
 	          "user.test",
 	          value,
 	          (size_t) INT_MAX + 1 );
@@ -1316,7 +1334,7 @@ int fsxfs_test_tools_mount_fuse_extended_attributes(
 	 -EINVAL );
 
 	result = FSXFS_TEST_GETXATTR(
-	          "/bogus",
+	          FSXFS_TEST_PATH_SEPARATOR "bogus",
 	          "user.test",
 	          value,
 	          32 );
@@ -1329,7 +1347,7 @@ int fsxfs_test_tools_mount_fuse_extended_attributes(
 	/* A size of 0 retrieves the required size of the list
 	 */
 	result = mount_fuse_listxattr(
-	          "/file.txt",
+	          FSXFS_TEST_PATH_SEPARATOR "file.txt",
 	          NULL,
 	          0 );
 
@@ -1339,7 +1357,7 @@ int fsxfs_test_tools_mount_fuse_extended_attributes(
 	 25 );
 
 	result = mount_fuse_listxattr(
-	          "/file.txt",
+	          FSXFS_TEST_PATH_SEPARATOR "file.txt",
 	          list,
 	          64 );
 
@@ -1359,7 +1377,7 @@ int fsxfs_test_tools_mount_fuse_extended_attributes(
 	 0 );
 
 	result = mount_fuse_listxattr(
-	          "/subdir",
+	          FSXFS_TEST_PATH_SEPARATOR "subdir",
 	          list,
 	          64 );
 
@@ -1381,7 +1399,7 @@ int fsxfs_test_tools_mount_fuse_extended_attributes(
 	 -EINVAL );
 
 	result = mount_fuse_listxattr(
-	          "/file.txt",
+	          FSXFS_TEST_PATH_SEPARATOR "file.txt",
 	          NULL,
 	          64 );
 
@@ -1391,7 +1409,7 @@ int fsxfs_test_tools_mount_fuse_extended_attributes(
 	 -EINVAL );
 
 	result = mount_fuse_listxattr(
-	          "/file.txt",
+	          FSXFS_TEST_PATH_SEPARATOR "file.txt",
 	          list,
 	          (size_t) INT_MAX + 1 );
 
@@ -1403,7 +1421,7 @@ int fsxfs_test_tools_mount_fuse_extended_attributes(
 	/* The list is too small for the second name
 	 */
 	result = mount_fuse_listxattr(
-	          "/file.txt",
+	          FSXFS_TEST_PATH_SEPARATOR "file.txt",
 	          list,
 	          20 );
 
@@ -1413,7 +1431,7 @@ int fsxfs_test_tools_mount_fuse_extended_attributes(
 	 -EIO );
 
 	result = mount_fuse_listxattr(
-	          "/bogus",
+	          FSXFS_TEST_PATH_SEPARATOR "bogus",
 	          list,
 	          64 );
 
@@ -1426,7 +1444,7 @@ int fsxfs_test_tools_mount_fuse_extended_attributes(
 	fsxfsmount_mount_handle = NULL;
 
 	result = mount_fuse_listxattr(
-	          "/file.txt",
+	          FSXFS_TEST_PATH_SEPARATOR "file.txt",
 	          list,
 	          64 );
 
@@ -1440,7 +1458,7 @@ int fsxfs_test_tools_mount_fuse_extended_attributes(
 	fsxfsmount_mount_handle = NULL;
 
 	result = FSXFS_TEST_GETXATTR(
-	          "/file.txt",
+	          FSXFS_TEST_PATH_SEPARATOR "file.txt",
 	          "user.test",
 	          value,
 	          32 );
@@ -1518,7 +1536,7 @@ int fsxfs_test_tools_mount_fuse_directory(
 	 -EINVAL );
 
 	result = mount_fuse_opendir(
-	          "/",
+	          FSXFS_TEST_PATH_SEPARATOR,
 	          NULL );
 
 	FSXFS_TEST_ASSERT_EQUAL_INT(
@@ -1527,7 +1545,7 @@ int fsxfs_test_tools_mount_fuse_directory(
 	 -EINVAL );
 
 	result = mount_fuse_opendir(
-	          "/bogus",
+	          FSXFS_TEST_PATH_SEPARATOR "bogus",
 	          &file_info );
 
 	FSXFS_TEST_ASSERT_EQUAL_INT(
@@ -1538,7 +1556,7 @@ int fsxfs_test_tools_mount_fuse_directory(
 	/* Test opendir
 	 */
 	result = mount_fuse_opendir(
-	          "/",
+	          FSXFS_TEST_PATH_SEPARATOR,
 	          &file_info );
 
 	FSXFS_TEST_ASSERT_EQUAL_INT(
@@ -1552,7 +1570,7 @@ int fsxfs_test_tools_mount_fuse_directory(
 	 (uint64_t) 0 );
 
 	result = mount_fuse_opendir(
-	          "/",
+	          FSXFS_TEST_PATH_SEPARATOR,
 	          &file_info );
 
 	FSXFS_TEST_ASSERT_EQUAL_INT(
@@ -1566,7 +1584,7 @@ int fsxfs_test_tools_mount_fuse_directory(
 	fsxfs_test_tools_mount_fuse_filler_fail_index = -1;
 
 	result = FSXFS_TEST_READDIR(
-	          "/",
+	          FSXFS_TEST_PATH_SEPARATOR,
 	          &file_info );
 
 	FSXFS_TEST_ASSERT_EQUAL_INT(
@@ -1606,7 +1624,7 @@ int fsxfs_test_tools_mount_fuse_directory(
 		fsxfs_test_tools_mount_fuse_filler_fail_index = name_index;
 
 		result = FSXFS_TEST_READDIR(
-		          "/",
+		          FSXFS_TEST_PATH_SEPARATOR,
 		          &file_info );
 
 		fsxfs_test_tools_mount_fuse_filler_fail_index = -1;
@@ -1633,7 +1651,7 @@ int fsxfs_test_tools_mount_fuse_directory(
 	 -EINVAL );
 
 	result = FSXFS_TEST_READDIR(
-	          "/",
+	          FSXFS_TEST_PATH_SEPARATOR,
 	          NULL );
 
 	FSXFS_TEST_ASSERT_EQUAL_INT(
@@ -1650,7 +1668,7 @@ int fsxfs_test_tools_mount_fuse_directory(
 	fsxfs_test_malloc_attempts_before_fail      = 0;
 
 	result = FSXFS_TEST_READDIR(
-	          "/",
+	          FSXFS_TEST_PATH_SEPARATOR,
 	          &file_info );
 
 	if( fsxfs_test_malloc_attempts_before_fail != -1 )
@@ -1678,7 +1696,7 @@ int fsxfs_test_tools_mount_fuse_directory(
 	 -EINVAL );
 
 	result = mount_fuse_releasedir(
-	          "/",
+	          FSXFS_TEST_PATH_SEPARATOR,
 	          NULL );
 
 	FSXFS_TEST_ASSERT_EQUAL_INT(
@@ -1687,7 +1705,7 @@ int fsxfs_test_tools_mount_fuse_directory(
 	 -EINVAL );
 
 	result = mount_fuse_releasedir(
-	          "/",
+	          FSXFS_TEST_PATH_SEPARATOR,
 	          &file_info );
 
 	FSXFS_TEST_ASSERT_EQUAL_INT(
@@ -1701,7 +1719,7 @@ int fsxfs_test_tools_mount_fuse_directory(
 	 (uint64_t) 0 );
 
 	result = mount_fuse_releasedir(
-	          "/",
+	          FSXFS_TEST_PATH_SEPARATOR,
 	          &file_info );
 
 	FSXFS_TEST_ASSERT_EQUAL_INT(
@@ -1710,7 +1728,7 @@ int fsxfs_test_tools_mount_fuse_directory(
 	 0 );
 
 	result = FSXFS_TEST_READDIR(
-	          "/",
+	          FSXFS_TEST_PATH_SEPARATOR,
 	          &file_info );
 
 	FSXFS_TEST_ASSERT_EQUAL_INT(
@@ -1738,7 +1756,7 @@ on_error:
 	if( file_info.fh != 0 )
 	{
 		mount_fuse_releasedir(
-		 "/",
+		 FSXFS_TEST_PATH_SEPARATOR,
 		 &file_info );
 	}
 	fsxfs_test_tools_mount_fuse_clean_up(
@@ -1772,7 +1790,7 @@ int fsxfs_test_tools_mount_fuse_readlink_destroy(
 	/* Test readlink
 	 */
 	result = mount_fuse_readlink(
-	          "/symlink",
+	          FSXFS_TEST_PATH_SEPARATOR "symlink",
 	          buffer,
 	          32 );
 
@@ -1804,7 +1822,7 @@ int fsxfs_test_tools_mount_fuse_readlink_destroy(
 	 -EINVAL );
 
 	result = mount_fuse_readlink(
-	          "/bogus",
+	          FSXFS_TEST_PATH_SEPARATOR "bogus",
 	          buffer,
 	          32 );
 
@@ -1814,7 +1832,7 @@ int fsxfs_test_tools_mount_fuse_readlink_destroy(
 	 -ENOENT );
 
 	result = mount_fuse_readlink(
-	          "/symlink",
+	          FSXFS_TEST_PATH_SEPARATOR "symlink",
 	          buffer,
 	          4 );
 
@@ -1827,7 +1845,7 @@ int fsxfs_test_tools_mount_fuse_readlink_destroy(
 	fsxfsmount_mount_handle = NULL;
 
 	result = mount_fuse_readlink(
-	          "/symlink",
+	          FSXFS_TEST_PATH_SEPARATOR "symlink",
 	          buffer,
 	          32 );
 
@@ -1924,40 +1942,40 @@ int fsxfs_test_tools_mount_fuse_call_function(
 	{
 		case 0:
 			result = FSXFS_TEST_GETATTR(
-			          "/file.txt",
+			          FSXFS_TEST_PATH_SEPARATOR "file.txt",
 			          &stat_info );
 			break;
 
 		case 1:
 			result = mount_fuse_open(
-			          "/file.txt",
+			          FSXFS_TEST_PATH_SEPARATOR "file.txt",
 			          &file_info );
 			break;
 
 		case 2:
 			result = mount_fuse_listxattr(
-			          "/file.txt",
+			          FSXFS_TEST_PATH_SEPARATOR "file.txt",
 			          buffer,
 			          64 );
 			break;
 
 		case 3:
 			result = mount_fuse_readlink(
-			          "/symlink",
+			          FSXFS_TEST_PATH_SEPARATOR "symlink",
 			          buffer,
 			          64 );
 			break;
 
 		default:
 			result = FSXFS_TEST_READDIR(
-			          "/",
+			          FSXFS_TEST_PATH_SEPARATOR,
 			          directory_file_info );
 			break;
 	}
 	if( file_info.fh != 0 )
 	{
 		result = mount_fuse_release(
-		          "/file.txt",
+		          FSXFS_TEST_PATH_SEPARATOR "file.txt",
 		          &file_info );
 	}
 	return( result );
@@ -1994,7 +2012,7 @@ int fsxfs_test_tools_mount_fuse_lock_failures(
 	 1 );
 
 	result = mount_fuse_opendir(
-	          "/",
+	          FSXFS_TEST_PATH_SEPARATOR,
 	          &directory_file_info );
 
 	FSXFS_TEST_ASSERT_EQUAL_INT(
@@ -2058,7 +2076,7 @@ int fsxfs_test_tools_mount_fuse_lock_failures(
 	fsxfs_test_pthread_rwlock_destroy_attempts_before_fail = 0;
 
 	result = mount_fuse_releasedir(
-	          "/",
+	          FSXFS_TEST_PATH_SEPARATOR,
 	          &directory_file_info );
 
 	fsxfs_test_pthread_rwlock_destroy_attempts_before_fail = -1;
@@ -2088,7 +2106,7 @@ on_error:
 	if( directory_file_info.fh != 0 )
 	{
 		mount_fuse_releasedir(
-		 "/",
+		 FSXFS_TEST_PATH_SEPARATOR,
 		 &directory_file_info );
 	}
 	fsxfs_test_tools_mount_fuse_clean_up(
@@ -2133,7 +2151,7 @@ int fsxfs_test_tools_mount_fuse_readdir_failures(
 	image_data[ 34304 + 2 ] = 0x11;
 
 	result = mount_fuse_opendir(
-	          "/subdir",
+	          FSXFS_TEST_PATH_SEPARATOR "subdir",
 	          &file_info );
 
 	FSXFS_TEST_ASSERT_EQUAL_INT(
@@ -2151,7 +2169,7 @@ int fsxfs_test_tools_mount_fuse_readdir_failures(
 		fsxfs_test_malloc_attempts_before_fail = test_number;
 
 		result = FSXFS_TEST_READDIR(
-		          "/subdir",
+		          FSXFS_TEST_PATH_SEPARATOR "subdir",
 		          &file_info );
 
 		if( fsxfs_test_malloc_attempts_before_fail != -1 )
@@ -2171,7 +2189,7 @@ int fsxfs_test_tools_mount_fuse_readdir_failures(
 		 -EIO );
 	}
 	result = mount_fuse_releasedir(
-	          "/subdir",
+	          FSXFS_TEST_PATH_SEPARATOR "subdir",
 	          &file_info );
 
 	FSXFS_TEST_ASSERT_EQUAL_INT(
@@ -2199,7 +2217,7 @@ on_error:
 	if( file_info.fh != 0 )
 	{
 		mount_fuse_releasedir(
-		 "/subdir",
+		 FSXFS_TEST_PATH_SEPARATOR "subdir",
 		 &file_info );
 	}
 	fsxfs_test_tools_mount_fuse_clean_up(

@@ -1223,6 +1223,10 @@ on_error:
 int fsxfs_test_tools_mount_path_string_end_of_string(
      void )
 {
+#if !defined( HAVE_WIDE_SYSTEM_CHARACTER )
+	system_character_t invalid_path[ 3 ] = { LIBCPATH_SEPARATOR, (system_character_t) 0xff, 0 };
+#endif
+
 	libcerror_error_t *error            = NULL;
 	system_character_t *file_entry_path = NULL;
 	system_character_t *path            = NULL;
@@ -1295,7 +1299,7 @@ int fsxfs_test_tools_mount_path_string_end_of_string(
 	/* The path is not valid UTF-8
 	 */
 	result = mount_path_string_copy_to_file_entry_path(
-	          "/\xff",
+	          invalid_path,
 	          2,
 	          &file_entry_path,
 	          &file_entry_path_size,
